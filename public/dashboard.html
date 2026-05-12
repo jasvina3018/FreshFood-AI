@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>FreshAI Dashboard</title>
+
+    <link rel="stylesheet" href="style.css">
+
+</head>
+
+<body>
+
+<div class="dashboard">
+
+    <h1>FreshAI Dashboard</h1>
+
+    <!-- Upload Card -->
+
+    <div class="card">
+
+        <h2>Upload Food Image</h2>
+
+        <input type="file" id="foodImage">
+
+        <br><br>
+
+        <!-- Preview -->
+
+        <img id="preview" width="250">
+
+        <br><br>
+
+        <button onclick="analyzeFood()">
+            Analyze Food
+        </button>
+
+    </div>
+
+    <!-- Result Card -->
+
+    <div class="result-card">
+
+        <!-- Food Top -->
+
+        <div class="food-top">
+
+            <img id="resultImage" src="">
+
+            <h2 id="foodName"></h2>
+
+            <span id="foodStatus"></span>
+
+        </div>
+
+        <!-- Nutrition -->
+
+        <div class="info-box">
+
+            <h3>🥗 Nutrition Info</h3>
+
+            <p>
+                <strong>Calories:</strong>
+                <span id="calories"></span>
+            </p>
+
+            <p>
+                <strong>Vitamins:</strong>
+                <span id="vitamins"></span>
+            </p>
+
+        </div>
+
+        <!-- Health -->
+
+        <div class="info-box">
+
+            <h3>💪 Health Benefits</h3>
+
+            <p id="healthBenefit"></p>
+
+        </div>
+
+        <!-- Best -->
+
+        <div class="info-box">
+
+            <h3>⭐ Best For You Today</h3>
+
+            <p id="bestForYou"></p>
+
+        </div>
+
+        <!-- Shelf -->
+
+        <div class="info-box">
+
+            <h3>⏳ Shelf Life</h3>
+
+            <p id="shelfLife"></p>
+
+        </div>
+
+        <!-- Recipe -->
+
+        <div class="info-box">
+
+            <h3>🍲 Recipe Suggestion</h3>
+
+            <p id="recipe"></p>
+
+        </div>
+
+        <!-- Storage -->
+
+        <div class="info-box">
+
+            <h3>❄ Storage Tip</h3>
+
+            <p id="storage"></p>
+
+        </div>
+
+        <!-- Recommendation -->
+
+        <div class="info-box">
+
+            <h3>💡 Recommendation</h3>
+
+            <p id="recommendation"></p>
+
+        </div>
+
+        <!-- Notification -->
+
+        <div class="info-box">
+
+            <h3>🔔 FreshAI Alert</h3>
+
+            <p id="notification"></p>
+
+        </div>
+
+        <!-- Waste Analysis -->
+
+        <div class="info-box">
+
+            <h3>📉 Food Waste Analysis</h3>
+
+            <p id="wasteAnalysis"></p>
+
+        </div>
+
+        <!-- Buttons -->
+
+        <button onclick="saveHistory()">
+            Save History
+        </button>
+
+        <button class="scan-btn"
+                onclick="location.reload()">
+
+            Scan Another Food
+
+        </button>
+
+    </div>
+
+</div>
+
+<script src="script.js"></script>
+
+</body>
+</html>
