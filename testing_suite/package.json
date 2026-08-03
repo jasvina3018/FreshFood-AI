@@ -1,0 +1,17 @@
+{
+  "name": "fresh-ai-testing-suite",
+  "version": "1.0.0",
+  "description": "End-to-End Selenium Web and Appium Mobile Automation Test Suite with Excel Report Generator for Fresh AI",
+  "main": "selenium_web/run_web_e2e.js",
+  "scripts": {
+    "test:web": "node selenium_web/run_web_e2e.js",
+    "test:mobile": "node appium_mobile/run_mobile_e2e.js",
+    "test:all": "node selenium_web/run_web_e2e.js && node appium_mobile/run_mobile_e2e.js"
+  },
+  "dependencies": {
+    "chromedriver": "^131.0.0",
+    "exceljs": "^4.4.0",
+    "selenium-webdriver": "^4.27.0",
+    "webdriverio": "^9.5.0"
+  }
+}

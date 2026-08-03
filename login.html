@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fresh AI — Login</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --green-dark:  #1a4d2e;
+      --green-mid:   #2d6a4f;
+      --green-accent:#40916c;
+      --green-light: #74c69d;
+      --green-glow:  #52b788;
+      --cream:       #f8f4ee;
+      --cream-dark:  #ede8df;
+      --text-main:   #1a2e1f;
+      --text-muted:  #5a7a63;
+      --white:       #ffffff;
+      --card-bg:     rgba(255,255,255,0.92);
+      --input-bg:    rgba(248,244,238,0.85);
+      --shadow:      0 32px 80px rgba(26,77,46,0.18), 0 8px 24px rgba(26,77,46,0.10);
+    }
+
+    html, body {
+      height: 100%;
+      font-family: 'DM Sans', sans-serif;
+      background: var(--cream);
+      overflow: hidden;
+    }
+
+    .bg {
+      position: fixed; inset: 0; z-index: 0;
+      background: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 30%, #a5d6a7 60%, #81c784 100%);
+      overflow: hidden;
+    }
+    .bg::before {
+      content: '';
+      position: absolute; inset: 0;
+      background:
+        radial-gradient(ellipse 60% 50% at 10% 20%, rgba(64,145,108,0.25) 0%, transparent 60%),
+        radial-gradient(ellipse 50% 60% at 90% 80%, rgba(26,77,46,0.20) 0%, transparent 55%),
+        radial-gradient(ellipse 40% 40% at 50% 50%, rgba(116,198,157,0.15) 0%, transparent 70%);
+    }
+    .blob {
+      position: absolute; border-radius: 50%; filter: blur(40px); opacity: 0.35;
+      animation: drift 10s ease-in-out infinite alternate;
+    }
+    .blob-1 { width: 380px; height: 380px; background: #2d6a4f; top: -80px; left: -60px; animation-delay: 0s; }
+    .blob-2 { width: 300px; height: 300px; background: #40916c; bottom: -60px; right: -40px; animation-delay: 3s; }
+    .blob-3 { width: 200px; height: 200px; background: #74c69d; top: 40%; left: 60%; animation-delay: 6s; }
+    @keyframes drift { from { transform: translate(0,0) scale(1); } to { transform: translate(20px,15px) scale(1.07); } }
+
+    .dots {
+      position: absolute; inset: 0;
+      background-image: radial-gradient(circle, rgba(26,77,46,0.12) 1.5px, transparent 1.5px);
+      background-size: 32px 32px;
+    }
+
+    .screen {
+      position: fixed; inset: 0; z-index: 10;
+      display: flex; align-items: center; justify-content: center;
+      opacity: 0; pointer-events: none;
+      transform: translateY(30px) scale(0.97);
+      transition: opacity 0.5s cubic-bezier(.4,0,.2,1), transform 0.5s cubic-bezier(.4,0,.2,1);
+    }
+    .screen.active { opacity: 1; pointer-events: all; transform: translateY(0) scale(1); }
+    .screen.exit   { opacity: 0; transform: translateY(-30px) scale(0.97); }
+
+    .card {
+      background: var(--card-bg);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border-radius: 28px;
+      padding: 48px 44px 40px;
+      width: 100%; max-width: 420px;
+      box-shadow: var(--shadow);
+      border: 1px solid rgba(116,198,157,0.25);
+      position: relative; overflow: hidden;
+    }
+    .card::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 4px;
+      background: linear-gradient(90deg, var(--green-dark), var(--green-light), var(--green-dark));
+      border-radius: 28px 28px 0 0;
+    }
+
+    .logo-wrap { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+    .logo-icon {
+      width: 44px; height: 44px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--green-dark), var(--green-accent));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px; box-shadow: 0 4px 14px rgba(26,77,46,0.28); flex-shrink: 0;
+    }
+    .logo-text {
+      font-family: 'Playfair Display', serif;
+      font-size: 28px; font-weight: 700; color: var(--green-dark); line-height: 1;
+    }
+    .tagline {
+      font-size: 12.5px; color: var(--text-muted); margin-bottom: 36px;
+      font-weight: 300; letter-spacing: 0.02em; line-height: 1.5;
+    }
+
+    .screen-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 26px; font-weight: 700; color: var(--green-dark); margin-bottom: 6px;
+    }
+    .screen-subtitle { font-size: 13px; color: var(--text-muted); margin-bottom: 28px; font-weight: 300; }
+
+    .step-dots { display: flex; gap: 6px; margin-bottom: 28px; }
+    .step-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--cream-dark); transition: all 0.3s;
+    }
+    .step-dot.active { background: var(--green-accent); width: 22px; border-radius: 4px; }
+    .step-dot.done   { background: var(--green-light); }
+
+    .input-group { position: relative; margin-bottom: 16px; }
+    .input-group label {
+      display: block; font-size: 11.5px; font-weight: 500;
+      color: var(--text-muted); margin-bottom: 6px;
+      text-transform: uppercase; letter-spacing: 0.08em;
+    }
+    .input-group input {
+      width: 100%; padding: 14px 18px;
+      background: var(--input-bg);
+      border: 1.5px solid rgba(116,198,157,0.3);
+      border-radius: 14px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 14.5px; color: var(--text-main);
+      outline: none;
+      transition: border-color 0.25s, box-shadow 0.25s, background 0.25s;
+    }
+    .input-group input:focus {
+      border-color: var(--green-accent); background: white;
+      box-shadow: 0 0 0 4px rgba(64,145,108,0.12);
+    }
+    .input-group input::placeholder { color: #a8c4b0; }
+
+    .btn-primary {
+      width: 100%; padding: 16px;
+      background: linear-gradient(135deg, var(--green-dark) 0%, var(--green-accent) 100%);
+      color: white; font-family: 'DM Sans', sans-serif;
+      font-size: 15px; font-weight: 500;
+      border: none; border-radius: 14px; cursor: pointer;
+      margin-top: 8px; margin-bottom: 20px;
+      letter-spacing: 0.03em;
+      box-shadow: 0 6px 20px rgba(26,77,46,0.28);
+      transition: transform 0.18s, box-shadow 0.18s, filter 0.18s;
+      position: relative; overflow: hidden;
+    }
+    .btn-primary::after {
+      content: ''; position: absolute; inset: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,0.08), transparent);
+      border-radius: 14px;
+    }
+    .btn-primary:hover  { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(26,77,46,0.35); filter: brightness(1.06); }
+    .btn-primary:active { transform: translateY(0);    box-shadow: 0 4px 12px rgba(26,77,46,0.25); }
+
+    .links-row {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 6px;
+    }
+    .link-btn {
+      font-size: 13px; color: var(--green-accent); cursor: pointer;
+      font-weight: 500; text-decoration: none;
+      transition: color 0.2s; background: none; border: none;
+      padding: 0; font-family: inherit;
+    }
+    .link-btn:hover { color: var(--green-dark); text-decoration: underline; }
+
+    #otpInput {
+      text-align: center; font-size: 22px; letter-spacing: 0.25em;
+      font-weight: 500; font-family: 'Playfair Display', serif;
+    }
+
+    .toast {
+      position: fixed; bottom: 32px; left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--green-dark); color: white;
+      padding: 12px 24px; border-radius: 40px;
+      font-size: 13.5px; font-weight: 400;
+      box-shadow: 0 8px 24px rgba(26,77,46,0.3);
+      opacity: 0; transition: all 0.35s; z-index: 999;
+      pointer-events: none; white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .back-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 13px; color: var(--text-muted); cursor: pointer;
+      background: none; border: none; font-family: inherit;
+      margin-bottom: 20px; padding: 0; transition: color 0.2s;
+    }
+    .back-btn:hover { color: var(--green-dark); }
+    .back-btn svg { width: 16px; height: 16px; }
+  </style>
+</head>
+<body>
+
+<div class="bg">
+  <div class="blob blob-1"></div>
+  <div class="blob blob-2"></div>
+  <div class="blob blob-3"></div>
+  <div class="dots"></div>
+</div>
+
+<!-- SCREEN 1 — LOGIN -->
+<section id="loginScreen" class="screen active">
+  <div class="card">
+    <div class="logo-wrap">
+      <div class="logo-icon">🥗</div>
+      <div class="logo-text">Fresh AI</div>
+    </div>
+    <p class="tagline">AI-Powered Food Freshness &amp; Shelf-Life Prediction System</p>
+
+    <div class="input-group">
+      <label>Email</label>
+      <input type="email" id="loginEmail" placeholder="you@example.com">
+    </div>
+    <div class="input-group">
+      <label>Password</label>
+      <input type="password" id="loginPassword" placeholder="••••••••">
+    </div>
+
+    <button class="btn-primary" onclick="login()">Login →</button>
+
+    <div class="links-row">
+      <button class="link-btn" onclick="go('registerScreen')">Register New User</button>
+      <button class="link-btn" onclick="go('forgotScreen')">Forgot Password?</button>
+    </div>
+  </div>
+</section>
+
+<!-- SCREEN 2 — REGISTER -->
+<section id="registerScreen" class="screen">
+  <div class="card">
+    <button class="back-btn" onclick="go('loginScreen')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>
+      Back to Login
+    </button>
+    <div class="step-dots">
+      <div class="step-dot done"></div><div class="step-dot active"></div>
+      <div class="step-dot"></div><div class="step-dot"></div><div class="step-dot"></div>
+    </div>
+    <p class="screen-title">Create Account</p>
+    <p class="screen-subtitle">Join Fresh AI to start predicting freshness</p>
+
+    <div class="input-group">
+      <label>Full Name</label>
+      <input type="text" id="registerName" placeholder="Your Name">
+    </div>
+    <div class="input-group">
+      <label>Email</label>
+      <input type="email" id="registerEmail" placeholder="you@example.com">
+    </div>
+    <div class="input-group">
+      <label>Password</label>
+      <input type="password" id="registerPassword" placeholder="Create a strong password">
+    </div>
+
+    <button class="btn-primary" onclick="register()">Create Account →</button>
+  </div>
+</section>
+
+<!-- SCREEN 3 — FORGOT PASSWORD -->
+<section id="forgotScreen" class="screen">
+  <div class="card">
+    <button class="back-btn" onclick="go('loginScreen')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>
+      Back to Login
+    </button>
+    <div class="step-dots">
+      <div class="step-dot done"></div><div class="step-dot done"></div>
+      <div class="step-dot active"></div><div class="step-dot"></div><div class="step-dot"></div>
+    </div>
+    <p class="screen-title">Forgot Password</p>
+    <p class="screen-subtitle">Enter your registered email to receive an OTP</p>
+
+    <div class="input-group">
+      <label>Registered Email</label>
+      <input type="email" id="forgotEmail" placeholder="you@example.com">
+    </div>
+    <button class="btn-primary" onclick="sendOTP()">Send OTP →</button>
+  </div>
+</section>
+
+<!-- SCREEN 4 — VERIFY OTP -->
+<section id="otpScreen" class="screen">
+  <div class="card">
+    <button class="back-btn" onclick="go('forgotScreen')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>
+      Back
+    </button>
+    <div class="step-dots">
+      <div class="step-dot done"></div><div class="step-dot done"></div>
+      <div class="step-dot done"></div><div class="step-dot active"></div><div class="step-dot"></div>
+    </div>
+    <p class="screen-title">Verify OTP</p>
+    <p class="screen-subtitle">Check your email for a 6-digit code</p>
+
+    <div class="input-group">
+      <label>One-Time Password</label>
+      <input type="text" id="otpInput" placeholder="000000" maxlength="6">
+    </div>
+    <button class="btn-primary" onclick="verifyOTP()">Verify OTP →</button>
+  </div>
+</section>
+
+<!-- SCREEN 5 — RESET PASSWORD -->
+<section id="resetScreen" class="screen">
+  <div class="card">
+    <div class="step-dots">
+      <div class="step-dot done"></div><div class="step-dot done"></div>
+      <div class="step-dot done"></div><div class="step-dot done"></div>
+      <div class="step-dot active"></div>
+    </div>
+    <p class="screen-title">Reset Password</p>
+    <p class="screen-subtitle">Create a new secure password for your account</p>
+
+    <div class="input-group">
+      <label>New Password</label>
+      <input type="password" id="newPassword" placeholder="New password">
+    </div>
+    <div class="input-group">
+      <label>Confirm Password</label>
+      <input type="password" id="confirmPassword" placeholder="Repeat password">
+    </div>
+    <button class="btn-primary" onclick="resetPassword()">Save Password ✓</button>
+  </div>
+</section>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  let current = 'loginScreen';
+
+  function go(id) {
+    const prev = document.getElementById(current);
+    const next = document.getElementById(id);
+    if (!next || current === id) return;
+    prev.classList.remove('active');
+    prev.classList.add('exit');
+    setTimeout(() => {
+      prev.classList.remove('exit');
+      next.classList.add('active');
+      current = id;
+    }, 400);
+  }
+
+  function showToast(msg, duration = 2800) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), duration);
+  }
+
+  function login() {
+    const e = document.getElementById('loginEmail').value.trim();
+    const p = document.getElementById('loginPassword').value;
+    if (!e || !p) return showToast('Please fill in both fields');
+    sessionStorage.setItem('nv_user', JSON.stringify({ email: e, name: e.split('@')[0] }));
+    showToast('Login successful! Redirecting...');
+    setTimeout(() => { window.location.href = './dashboard.html'; }, 1500);
+  }
+
+  function register() {
+    const n = document.getElementById('registerName').value.trim();
+    const e = document.getElementById('registerEmail').value.trim();
+    const p = document.getElementById('registerPassword').value;
+    if (!n || !e || !p) return showToast('Please fill all fields');
+    sessionStorage.setItem('nv_user', JSON.stringify({ email: e, name: n }));
+    showToast('Account created successfully!');
+    setTimeout(() => go('loginScreen'), 1500);
+  }
+
+  function sendOTP() {
+    const e = document.getElementById('forgotEmail').value.trim();
+    if (!e) return showToast('Please enter your email');
+    showToast('OTP sent to ' + e);
+    setTimeout(() => go('otpScreen'), 1200);
+  }
+
+  function verifyOTP() {
+    const o = document.getElementById('otpInput').value.trim();
+    if (o.length < 4) return showToast('Enter valid OTP');
+    showToast('OTP verified!');
+    setTimeout(() => go('resetScreen'), 1000);
+  }
+
+  function resetPassword() {
+    const np = document.getElementById('newPassword').value;
+    const cp = document.getElementById('confirmPassword').value;
+    if (!np || !cp) return showToast('Please fill both fields');
+    if (np !== cp) return showToast('Passwords do not match');
+    showToast('Password reset successful!');
+    setTimeout(() => go('loginScreen'), 1800);
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    const actions = {
+      loginScreen: login, registerScreen: register,
+      forgotScreen: sendOTP, otpScreen: verifyOTP, resetScreen: resetPassword
+    };
+    if (actions[current]) actions[current]();
+  });
+</script>
+</body>
+</html>

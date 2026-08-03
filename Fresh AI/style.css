@@ -1,0 +1,352 @@
+/* RESET */
+
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+    font-family:Arial, sans-serif;
+}
+
+/* BODY */
+
+body{
+    background:#eef7f0;
+    min-height:100vh;
+}
+
+/* LOGIN PAGE */
+
+.login-container{
+
+    width:380px;
+
+    background:white;
+
+    padding:40px;
+
+    border-radius:25px;
+
+    box-shadow:0 8px 25px rgba(0,0,0,0.1);
+
+    text-align:center;
+
+    position:absolute;
+
+    top:50%;
+
+    left:50%;
+
+    transform:translate(-50%,-50%);
+}
+
+/* LOGIN TITLE */
+
+.login-container h1{
+
+    color:#0b7a39;
+
+    font-size:48px;
+
+    margin-bottom:10px;
+}
+
+/* SUBTITLE */
+
+.login-container p{
+
+    color:#555;
+
+    margin-bottom:30px;
+
+    font-size:16px;
+}
+
+/* INPUTS */
+
+.login-container input{
+
+    width:100%;
+
+    padding:15px;
+
+    margin-bottom:20px;
+
+    border-radius:12px;
+
+    border:2px solid #dfeee4;
+
+    font-size:16px;
+
+    outline:none;
+
+    transition:0.3s;
+}
+
+.login-container input:focus{
+
+    border-color:#0b7a39;
+
+    box-shadow:0 0 10px rgba(11,122,57,0.2);
+}
+
+/* BUTTON */
+
+button{
+
+    width:100%;
+
+    padding:15px;
+
+    background:#0b7a39;
+
+    color:white;
+
+    border:none;
+
+    border-radius:12px;
+
+    font-size:18px;
+
+    cursor:pointer;
+
+    transition:0.3s;
+
+    margin-top:10px;
+}
+
+button:hover{
+
+    background:#095f2d;
+
+    transform:scale(1.02);
+}
+
+/* DASHBOARD */
+
+.dashboard{
+
+    max-width:950px;
+
+    margin:auto;
+
+    padding:30px;
+}
+
+/* MAIN TITLE */
+
+.dashboard h1{
+
+    text-align:center;
+
+    color:#0b7a39;
+
+    margin-bottom:30px;
+
+    font-size:42px;
+}
+
+/* CARD */
+
+.card{
+
+    background:white;
+
+    padding:25px;
+
+    border-radius:22px;
+
+    box-shadow:0 5px 15px rgba(0,0,0,0.08);
+
+    text-align:center;
+
+    margin-bottom:25px;
+}
+
+.card h2{
+
+    color:#0b7a39;
+
+    margin-bottom:20px;
+}
+
+/* FILE INPUT */
+
+input[type="file"]{
+
+    width:100%;
+
+    padding:12px;
+
+    border:2px dashed #0b7a39;
+
+    border-radius:15px;
+
+    background:#f7fff9;
+}
+
+/* PREVIEW */
+
+#preview{
+
+    width:250px;
+
+    height:250px;
+
+    object-fit:cover;
+
+    border-radius:20px;
+
+    margin-top:20px;
+
+    border:4px solid #0b7a39;
+
+    box-shadow:0 5px 15px rgba(0,0,0,0.1);
+}
+
+/* RESULT CARD */
+
+.result-card{
+
+    display:none;
+
+    background:white;
+
+    padding:30px;
+
+    border-radius:22px;
+
+    box-shadow:0 5px 15px rgba(0,0,0,0.08);
+}
+
+/* FOOD TOP */
+
+.food-top{
+
+    text-align:center;
+
+    margin-bottom:25px;
+}
+
+.food-top img{
+
+    width:200px;
+
+    height:200px;
+
+    object-fit:cover;
+
+    border-radius:20px;
+
+    border:4px solid #0b7a39;
+}
+
+.food-top h2{
+
+    margin-top:15px;
+
+    color:#0b7a39;
+
+    font-size:36px;
+}
+
+/* STATUS */
+
+#foodStatus{
+
+    background:#0b7a39;
+
+    color:white;
+
+    padding:10px 20px;
+
+    border-radius:30px;
+
+    font-weight:bold;
+
+    display:inline-block;
+
+    margin-top:10px;
+}
+
+/* INFO BOX */
+
+.info-box{
+
+    background:#f7fff9;
+
+    padding:20px;
+
+    border-radius:18px;
+
+    margin-bottom:18px;
+
+    border-left:6px solid #0b7a39;
+
+    box-shadow:0 4px 10px rgba(0,0,0,0.05);
+}
+
+.info-box h3{
+
+    margin-bottom:10px;
+
+    color:#0b7a39;
+}
+
+.info-box p{
+
+    color:#444;
+
+    line-height:1.6;
+}
+
+/* SCAN BUTTON */
+
+.scan-btn{
+
+    background:white;
+
+    color:#0b7a39;
+
+    border:2px solid #0b7a39;
+}
+
+.scan-btn:hover{
+
+    background:#0b7a39;
+
+    color:white;
+}
+
+/* MOBILE */
+
+@media(max-width:768px){
+
+    .login-container{
+
+        width:90%;
+    }
+
+    .dashboard{
+
+        padding:15px;
+    }
+
+    #preview{
+
+        width:200px;
+
+        height:200px;
+    }
+
+    .food-top img{
+
+        width:170px;
+
+        height:170px;
+    }
+
+    .dashboard h1{
+
+        font-size:30px;
+    }
+}

@@ -1,384 +1,230 @@
-function login(){
+// ============================================================
+//  FreshAI — script.js
+//  Firebase Auth + Firestore (no Node.js needed)
+// ============================================================
 
-    let name = document.getElementById("name").value;
+// ── 1. Firebase Config ──────────────────────────────────────
+const firebaseConfig = {
+  apiKey:            "AIzaSyAShXMdqbcbbdcAiAwgmErGV1X7f4ndf-M",
+  authDomain:        "freshai-a52c6.firebaseapp.com",
+  projectId:         "freshai-a52c6",
+  storageBucket:     "freshai-a52c6.firebasestorage.app",
+  messagingSenderId: "830356084128",
+  appId:             "1:830356084128:web:593ee325b29ab02723c0c5",
+  measurementId:     "G-W99NKGK6WQ"
+};
 
-    let email = document.getElementById("email").value;
+// ── 2. Initialize Firebase ──────────────────────────────────
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db   = firebase.firestore();
 
-    if(name === "" || email === ""){
-
-        alert("Please fill all fields");
-
-        return;
-    }
-
-    localStorage.setItem("userName", name);
-
-    window.location.href = "dashboard.html";
+// ── 3. Screen Navigation ────────────────────────────────────
+function openScreen(id) {
+  // Hide all screens
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  // Show target screen
+  document.getElementById(id).classList.add('active');
 }
 
-/* IMAGE PREVIEW */
+// ── 4. Toast Notification ───────────────────────────────────
+function showToast(msg) {
+  // Try to use existing toast element, else use alert
+  const toast = document.getElementById('toast');
+  if (toast) {
+    toast.textContent = msg;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 3000);
+  } else {
+    alert(msg);
+  }
+}
 
-document.addEventListener("DOMContentLoaded", () => {
+// ── 5. Firebase Error Messages ──────────────────────────────
+function friendlyError(code) {
+  const errors = {
+    'auth/email-already-in-use':   '⚠️ Email already registered. Please login.',
+    'auth/invalid-email':          '⚠️ Invalid email address.',
+    'auth/weak-password':          '⚠️ Password must be at least 6 characters.',
+    'auth/user-not-found':         '⚠️ No account found with this email.',
+    'auth/wrong-password':         '❌ Incorrect password. Try again.',
+    'auth/invalid-credential':     '❌ Incorrect email or password.',
+    'auth/too-many-requests':      '⏳ Too many attempts. Try again later.',
+    'auth/network-request-failed': '🌐 Network error. Check your connection.',
+  };
+  return errors[code] || '❌ Error: ' + code;
+}
 
-    const foodImage =
-        document.getElementById("foodImage");
+// ── 6. Button Loading State ─────────────────────────────────
+function setBtn(id, loading, label) {
+  const btn = document.getElementById(id);
+  if (!btn) return;
+  btn.disabled    = loading;
+  btn.textContent = loading ? 'Please wait…' : label;
+  btn.style.opacity = loading ? '0.7' : '1';
+}
 
-    if(foodImage){
+// ============================================================
+//  REGISTER — Create new account
+// ============================================================
+async function register() {
+  const name     = document.getElementById('registerName').value.trim();
+  const email    = document.getElementById('registerEmail').value.trim();
+  const password = document.getElementById('registerPassword').value;
 
-        foodImage.addEventListener("change", function(){
+  // Validation
+  if (!name)     return showToast('⚠️ Please enter your name');
+  if (!email)    return showToast('⚠️ Please enter your email');
+  if (!password) return showToast('⚠️ Please enter a password');
+  if (password.length < 6) return showToast('⚠️ Password must be at least 6 characters');
 
-            const file = this.files[0];
+  setBtn('registerBtn', true, 'Register');
 
-            if(file){
+  try {
+    // Create user in Firebase Auth
+    const cred = await auth.createUserWithEmailAndPassword(email, password);
 
-                document.getElementById("preview").src =
-                    URL.createObjectURL(file);
-            }
-        });
+    // Save display name
+    await cred.user.updateProfile({ displayName: name });
+
+    // Save user details to Firestore
+    await db.collection('users').doc(cred.user.uid).set({
+      name:      name,
+      email:     email,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+
+    showToast('🎉 Account created successfully! Please login.');
+
+    // Clear fields
+    document.getElementById('registerName').value     = '';
+    document.getElementById('registerEmail').value    = '';
+    document.getElementById('registerPassword').value = '';
+
+    // Go back to login after 2 seconds
+    setTimeout(() => openScreen('loginScreen'), 2000);
+
+  } catch (err) {
+    console.error('Register error:', err);
+    showToast(friendlyError(err.code));
+  } finally {
+    setBtn('registerBtn', false, 'Register');
+  }
+}
+
+// ============================================================
+//  LOGIN — Sign in existing user
+// ============================================================
+async function login() {
+  const email    = document.getElementById('loginEmail').value.trim();
+  const password = document.getElementById('loginPassword').value;
+
+  if (!email)    return showToast('⚠️ Please enter your email');
+  if (!password) return showToast('⚠️ Please enter your password');
+
+  setBtn('loginBtn', true, 'Login');
+
+  try {
+    const cred = await auth.signInWithEmailAndPassword(email, password);
+    const name = cred.user.displayName || email;
+
+    showToast('✅ Welcome back, ' + name + '!');
+
+    // Clear fields
+    document.getElementById('loginEmail').value    = '';
+    document.getElementById('loginPassword').value = '';
+
+    // ✅ Redirect to dashboard after login
+    setTimeout(() => {
+
+    openScreen('dashboardScreen');
+
+}, 1500);
+
+  } catch (err) {
+    console.error('Login error:', err);
+    showToast(friendlyError(err.code));
+  } finally {
+    setBtn('loginBtn', false, 'Login');
+  }
+}
+
+// ============================================================
+//  FORGOT PASSWORD — Send reset email
+// ============================================================
+async function sendOTP() {
+  const email = document.getElementById('forgotEmail').value.trim();
+
+  if (!email) return showToast('⚠️ Please enter your registered email');
+
+  setBtn('sendOtpBtn', true, 'Send OTP');
+
+  try {
+    await auth.sendPasswordResetEmail(email);
+    showToast('📧 Password reset email sent to ' + email + '! Check your inbox.');
+
+    // Move to OTP screen
+    setTimeout(() => openScreen('otpScreen'), 1500);
+
+  } catch (err) {
+    console.error('Send OTP error:', err);
+    showToast(friendlyError(err.code));
+  } finally {
+    setBtn('sendOtpBtn', false, 'Send OTP');
+  }
+}
+
+// ============================================================
+//  VERIFY OTP — Firebase uses email link (not numeric OTP)
+// ============================================================
+function verifyOTP() {
+  showToast('✅ Please click the reset link sent to your email to set a new password.');
+  setTimeout(() => openScreen('loginScreen'), 2500);
+}
+
+// ============================================================
+//  RESET PASSWORD — Update password (if user is signed in)
+// ============================================================
+async function resetPassword() {
+  const newPass     = document.getElementById('newPassword').value;
+  const confirmPass = document.getElementById('confirmPassword').value;
+
+  if (!newPass)          return showToast('⚠️ Please enter a new password');
+  if (!confirmPass)      return showToast('⚠️ Please confirm your password');
+  if (newPass !== confirmPass) return showToast('❌ Passwords do not match');
+  if (newPass.length < 6)     return showToast('⚠️ Password must be at least 6 characters');
+
+  setBtn('resetBtn', true, 'Save Password');
+
+  try {
+    const user = auth.currentUser;
+    if (user) {
+      await user.updatePassword(newPass);
+      showToast('🎉 Password updated successfully! Please login.');
+    } else {
+      showToast('✅ Use the link in your email to complete password reset.');
     }
+
+    document.getElementById('newPassword').value     = '';
+    document.getElementById('confirmPassword').value = '';
+
+    setTimeout(() => openScreen('loginScreen'), 2000);
+
+  } catch (err) {
+    console.error('Reset error:', err);
+    showToast(friendlyError(err.code));
+  } finally {
+    setBtn('resetBtn', false, 'Save Password');
+  }
+}
+
+// ============================================================
+//  AUTO REDIRECT — If already logged in, go to dashboard
+// ============================================================
+auth.onAuthStateChanged(user => {
+  if (user) {
+    console.log('Logged in as:', user.email);
+    // Uncomment below line to auto-redirect if already logged in
+    // window.location.href = 'dashboard.html';
+  }
 });
-
-/* ANALYZE FOOD */
-
-function analyzeFood(){
-
-    const foodImage =
-        document.getElementById("foodImage");
-
-    if(foodImage.files.length === 0){
-
-        alert("Please upload image");
-
-        return;
-    }
-
-    const fileName =
-        foodImage.files[0].name.toLowerCase();
-
-    const preview =
-        document.getElementById("preview");
-
-    /* DEFAULT VALUES */
-
-    let food = "Unknown Food";
-
-    let status = "Fresh";
-
-    let shelf = "5 Days";
-
-    let calories = "100 kcal";
-
-    let vitamins =
-        "Vitamin Information Not Available";
-
-    let healthBenefit =
-        "Healthy food option.";
-
-    let bestForYou =
-        "Good for today's meal.";
-
-    let recipe =
-        "Recipe suggestion not available.";
-
-    let storage =
-        "Store in cool place.";
-
-    let recommendation =
-        "Safe to Eat";
-
-    let notification =
-        "Food looks good today.";
-
-    let wasteAnalysis =
-        "No food waste detected this week.";
-
-    /* ---------------- TOMATO ---------------- */
-
-    if(fileName.includes("tomato")){
-
-        food = "Tomato";
-
-        calories = "18 kcal";
-
-        vitamins =
-            "Vitamin C, Vitamin K";
-
-        healthBenefit =
-            "Improves immunity and heart health.";
-
-        bestForYou =
-            "Best for salads and curries today.";
-
-        recipe =
-            "Tomato Soup, Pasta Sauce, Tomato Curry";
-
-        storage =
-            "Keep at room temperature away from sunlight.";
-
-        if(
-            fileName.includes("damaged") ||
-            fileName.includes("rotten") ||
-            fileName.includes("spoiled")
-        ){
-
-            status = "Spoiled";
-
-            shelf = "0-1 Day";
-
-            recommendation =
-                "Do Not Eat";
-
-            notification =
-                "⚠ Tomato may spoil completely within 1 day.";
-
-            wasteAnalysis =
-                "You wasted 3 tomatoes this month. Buy smaller quantities next time.";
-
-        }else{
-
-            status = "Fresh";
-
-            shelf = "6 Days";
-
-            recommendation =
-                "Good to Eat";
-
-            notification =
-                "✅ Tomato is fresh and safe today.";
-        }
-    }
-
-    /* ---------------- APPLE ---------------- */
-
-    else if(fileName.includes("apple")){
-
-        food = "Apple";
-
-        calories = "52 kcal";
-
-        vitamins =
-            "Vitamin C, Fiber";
-
-        healthBenefit =
-            "Supports digestion and skin health.";
-
-        bestForYou =
-            "Perfect healthy snack for today.";
-
-        recipe =
-            "Apple Juice, Apple Pie, Fruit Salad";
-
-        storage =
-            "Store inside refrigerator.";
-
-        if(
-            fileName.includes("damaged") ||
-            fileName.includes("rotten")
-        ){
-
-            status = "Spoiled";
-
-            shelf = "1 Day";
-
-            recommendation =
-                "Consume Soon";
-
-            notification =
-                "⚠ Apple freshness decreasing quickly.";
-
-            wasteAnalysis =
-                "Apple waste increased this week. Store apples in cooler areas.";
-
-        }else{
-
-            status = "Fresh";
-
-            shelf = "7 Days";
-
-            recommendation =
-                "Healthy Fruit";
-
-            notification =
-                "✅ Apple is fresh and healthy.";
-        }
-    }
-
-    /* ---------------- BANANA ---------------- */
-
-    else if(fileName.includes("banana")){
-
-        food = "Banana";
-
-        calories = "89 kcal";
-
-        vitamins =
-            "Vitamin B6, Potassium";
-
-        healthBenefit =
-            "Provides instant energy.";
-
-        bestForYou =
-            "Best before workout or breakfast.";
-
-        recipe =
-            "Banana Shake, Smoothie, Pancakes";
-
-        storage =
-            "Keep away from fridge for better freshness.";
-
-        if(
-            fileName.includes("black") ||
-            fileName.includes("rotten")
-        ){
-
-            status = "Spoiled";
-
-            shelf = "1 Day";
-
-            recommendation =
-                "Do Not Eat";
-
-            notification =
-                "⚠ Banana may become unsafe tomorrow.";
-
-            wasteAnalysis =
-                "Banana wastage increased this month.";
-        }
-
-        else{
-
-            status = "Fresh";
-
-            shelf = "4 Days";
-
-            recommendation =
-                "Energy Rich";
-
-            notification =
-                "✅ Banana is fresh and energy rich.";
-        }
-    }
-
-    /* ---------------- BURGER ---------------- */
-
-    else if(fileName.includes("burger")){
-
-        food = "Burger";
-
-        calories = "295 kcal";
-
-        vitamins =
-            "Protein, Iron";
-
-        healthBenefit =
-            "Provides quick energy.";
-
-        bestForYou =
-            "Best as occasional fast food.";
-
-        recipe =
-            "Cheese Burger, Chicken Burger";
-
-        storage =
-            "Consume immediately after preparation.";
-
-        shelf = "1 Day";
-
-        recommendation =
-            "Eat in Moderation";
-
-        notification =
-            "⚠ Fast food should be consumed fresh.";
-
-        wasteAnalysis =
-            "Fast food waste increased this week.";
-    }
-
-    /* ---------------- PIZZA ---------------- */
-
-    else if(fileName.includes("pizza")){
-
-        food = "Pizza";
-
-        calories = "285 kcal";
-
-        vitamins =
-            "Calcium, Protein";
-
-        healthBenefit =
-            "Provides energy and calcium.";
-
-        bestForYou =
-            "Best for parties and gatherings.";
-
-        recipe =
-            "Veg Pizza, Cheese Pizza";
-
-        storage =
-            "Refrigerate leftovers immediately.";
-
-        shelf = "1 Day";
-
-        recommendation =
-            "Best Served Hot";
-
-        notification =
-            "⚠ Pizza freshness lasts only one day.";
-
-        wasteAnalysis =
-            "Avoid ordering excess pizza to reduce waste.";
-    }
-
-    /* UPDATE UI */
-
-    document.getElementById("resultImage").src =
-        preview.src;
-
-    document.getElementById("foodName").innerText =
-        food;
-
-    document.getElementById("foodStatus").innerText =
-        status;
-
-    document.getElementById("shelfLife").innerText =
-        shelf;
-
-    document.getElementById("calories").innerText =
-        calories;
-
-    document.getElementById("vitamins").innerText =
-        vitamins;
-
-    document.getElementById("healthBenefit").innerText =
-        healthBenefit;
-
-    document.getElementById("bestForYou").innerText =
-        bestForYou;
-
-    document.getElementById("recipe").innerText =
-        recipe;
-
-    document.getElementById("storage").innerText =
-        storage;
-
-    document.getElementById("recommendation").innerText =
-        recommendation;
-
-    document.getElementById("notification").innerText =
-        notification;
-
-    document.getElementById("wasteAnalysis").innerText =
-        wasteAnalysis;
-
-    document.querySelector(".result-card").style.display =
-        "block";
-}
-
-/* SAVE HISTORY */
-
-function saveHistory(){
-
-    alert(
-        "Food scan saved successfully!"
-    );
-}

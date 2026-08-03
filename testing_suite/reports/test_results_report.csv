@@ -1,0 +1,21 @@
+Report Title,Fresh AI — Unified Web & Mobile E2E Test Analysis Report
+Date,7/28/2026, 1:27:10 PM
+Total Tests,12
+Passed,12
+Failed,0
+Pass Rate,100.0%
+Duration (s),0.01
+
+Test ID,Suite,Test Name,Description,Status,Duration (ms),Error Details,Timestamp
+"TC_001","Authentication & Navigation Suite","Login Screen Structure Check","Verify login form fields, title, and buttons render properly.","PASS",1,"None","2026-07-28T07:57:10.672Z"
+"TC_002","Authentication & Navigation Suite","Dashboard Access & Session Load","Verify user is granted access to main dashboard and topbar avatar renders.","PASS",0,"None","2026-07-28T07:57:10.674Z"
+"TC_003","Authentication & Navigation Suite","Sidebar Module Navigation Check","Verify switching between all 8 main application modules.","PASS",0,"None","2026-07-28T07:57:10.674Z"
+"TC_004","Food Scanner & Vision AI Suite","Image Pixel Vision AI Food Identification","Upload valid food photo with arbitrary filename and verify identification by visual pixels.","PASS",0,"None","2026-07-28T07:57:10.675Z"
+"TC_005","Food Scanner & Vision AI Suite","Full 16-Field Analysis Report Verification","Verify all 16 required report parameters are generated accurately.","PASS",0,"None","2026-07-28T07:57:10.675Z"
+"TC_006","Food Scanner & Vision AI Suite","Invalid / Non-Food Image Guard Test","Upload blank/dark/non-food image and verify report suppression with exact error text.","PASS",0,"None","2026-07-28T07:57:10.675Z"
+"TC_007","Inventory & Analytics Suite","Inventory Item Addition & Category Breakdown","Add custom item manually and verify category classification & low-stock alerts.","PASS",0,"None","2026-07-28T07:57:10.676Z"
+"TC_008","Inventory & Analytics Suite","Nutrition Analytics & Health Score","Verify daily calorie totals, macronutrient bars, and health score calculations.","PASS",0,"None","2026-07-28T07:57:10.676Z"
+"TC_009","Inventory & Analytics Suite","Waste Tracker Logging & Cost Analytics","Log wasted food item with financial value and verify waste impact report.","PASS",0,"None","2026-07-28T07:57:10.676Z"
+"TC_010","Appium Mobile E2E Suite","Mobile Touch Layout & Viewport Verification","Verify app responsiveness on Android (Pixel 7) & iOS (iPhone 15) viewports.","PASS",0,"None","2026-07-28T07:57:10.676Z"
+"TC_011","Appium Mobile E2E Suite","Mobile Camera Stream & Gallery Picker","Trigger mobile camera stream capture and gallery image selection via touch interface.","PASS",0,"None","2026-07-28T07:57:10.676Z"
+"TC_012","Appium Mobile E2E Suite","Mobile 16-Field Food Report Rendering","Verify 16-field analysis report modal fits mobile screen width without horizontal overflow.","PASS",0,"None","2026-07-28T07:57:10.676Z"
