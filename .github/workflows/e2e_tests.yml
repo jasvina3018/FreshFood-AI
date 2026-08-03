@@ -1,0 +1,45 @@
+name: Fresh AI — E2E Automated Testing & Excel Report CI/CD
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  run-e2e-tests:
+    name: Run Selenium Web & Appium Mobile Test Suite
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js v20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Testing Suite Dependencies
+        run: |
+          cd testing_suite
+          npm install
+
+      - name: Run Master Unified E2E Test Suite (Selenium Web + Appium Mobile)
+        run: |
+          cd testing_suite
+          node run_all_tests.js
+
+      - name: Run 300+ Test Suite Generator
+        run: |
+          cd testing_suite
+          node test_generator_300.js
+
+      - name: Upload Excel Test Reports as GitHub Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: fresh-ai-excel-test-reports
+          path: |
+            testing_suite/reports/test_results_report.xlsx
+            testing_suite/reports/test_results_report_300.xlsx
