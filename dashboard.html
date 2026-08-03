@@ -401,14 +401,30 @@ function startFirebaseListeners(uid){
     });
 }
 
+function getScanDate(item) {
+  if (!item) return new Date();
+  if (item.scannedAt) {
+    if (item.scannedAt.toDate) return item.scannedAt.toDate();
+    if (typeof item.scannedAt === 'object' && item.scannedAt.seconds) return new Date(item.scannedAt.seconds * 1000);
+    const parsed = new Date(item.scannedAt);
+    if (!isNaN(parsed.getTime())) return parsed;
+  }
+  if (item.expiryDate) {
+    const exp = new Date(item.expiryDate);
+    if (!isNaN(exp.getTime())) {
+      const shelfDays = parseInt(item.shelfDays) || 3;
+      return new Date(exp.getTime() - shelfDays * 86400000);
+    }
+  }
+  return new Date();
+}
+
 function recalcStatus(item) {
-  if (!item.scannedAt || !item.shelfDays) return item.status || 'Unknown';
-  let scanDate;
-  if (item.scannedAt && item.scannedAt.toDate) scanDate = item.scannedAt.toDate();
-  else scanDate = new Date(item.scannedAt);
-  const expiry = new Date(scanDate);
-  expiry.setDate(expiry.getDate() + (parseInt(item.shelfDays) || 3));
-  const daysLeft = Math.ceil((expiry - new Date()) / 86400000);
+  if (!item) return 'Unknown';
+  const scanDate = getScanDate(item);
+  const shelfDays = parseInt(item.shelfDays) || 3;
+  const expiry = new Date(scanDate.getTime() + shelfDays * 86400000);
+  const daysLeft = Math.ceil((expiry.getTime() - Date.now()) / 86400000);
   if (daysLeft <= 0) return 'Spoiled';
   if (daysLeft <= 1) return 'Expiring';
   if (daysLeft <= 3) return 'Aging';
@@ -416,15 +432,24 @@ function recalcStatus(item) {
 }
 
 function recalcPct(item) {
-  if (!item.scannedAt || !item.shelfDays) return item.freshnessPct || 50;
-  let scanDate;
-  if (item.scannedAt && item.scannedAt.toDate) scanDate = item.scannedAt.toDate();
-  else scanDate = new Date(item.scannedAt);
-  const expiry = new Date(scanDate);
-  expiry.setDate(expiry.getDate() + (parseInt(item.shelfDays) || 3));
-  const totalMs = expiry - scanDate;
-  const remainMs = expiry - new Date();
-  return Math.max(0, Math.min(100, Math.round(remainMs / totalMs * 100)));
+  if (!item) return 50;
+  const scanDate = getScanDate(item);
+  const shelfDays = parseInt(item.shelfDays) || 3;
+  const totalMs = shelfDays * 86400000;
+  const elapsedMs = Date.now() - scanDate.getTime();
+  const remainMs = totalMs - elapsedMs;
+  if (remainMs <= 0) return 0;
+  return Math.max(0, Math.min(100, Math.round((remainMs / totalMs) * 100)));
+}
+
+function formatFullDate(ts) {
+  if (!ts) return '';
+  let d;
+  if (ts && ts.toDate) d = ts.toDate();
+  else if (typeof ts === 'object' && ts.seconds) d = new Date(ts.seconds * 1000);
+  else d = new Date(ts);
+  if (isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
 window._servingsCount = window._servingsCount || 2;
@@ -438,7 +463,7 @@ function isJunkFoodItem(item) {
   return c.includes('snack') || c.includes('fast food') || c.includes('bakery') ||
          f.includes('chip') || f.includes('biscuit') || f.includes('oreo') ||
          f.includes('burger') || f.includes('pizza') || f.includes('soda') ||
-         f.includes('candy') || f.includes('chocolate');
+         f.includes('candy') || f.includes('chocolate') || f.includes('cookie');
 }
 
 function checkDietaryCompatibility(item, prefs) {
@@ -553,39 +578,72 @@ function showSpoiledAdvice(foodName) {
   modal.id = 'spoiledAdviceModal';
   modal.style.cssText = `
     position:fixed;top:0;left:0;width:100%;height:100%;
-    background:rgba(0,0,0,0.5);display:flex;align-items:center;
-    justify-content:center;z-index:9999;padding:16px
+    background:rgba(0,0,0,0.6);display:flex;align-items:center;
+    justify-content:center;z-index:99999;padding:16px
   `;
   modal.innerHTML = `
-    <div style="background:#fff;border-radius:16px;padding:28px;max-width:420px;width:100%;text-align:center;position:relative">
-      <button style="position:absolute;top:14px;right:14px;background:none;border:none;font-size:20px;cursor:pointer;color:#888" onclick="closeSpoiledAdvice()"><i class="ti ti-x"></i></button>
-      <div style="font-size:48px;margin-bottom:12px">🥺➡️😊</div>
-      <h3 style="font-size:18px;font-weight:700;margin-bottom:8px;color:#1a1a18">
-        About your ${foodName}...
+    <div style="background:#fff;border-radius:18px;padding:28px;max-width:460px;width:100%;text-align:center;position:relative;box-shadow:0 10px 30px rgba(0,0,0,0.25)">
+      <button style="position:absolute;top:16px;right:16px;background:none;border:none;font-size:20px;cursor:pointer;color:#888" onclick="closeSpoiledAdvice()"><i class="ti ti-x"></i></button>
+      <div style="font-size:52px;margin-bottom:10px">🥺 ➡️ 💚</div>
+      <h3 style="font-size:20px;font-weight:700;margin-bottom:8px;color:#1a1a18">
+        Don't worry about your ${foodName}!
       </h3>
-      <p style="font-size:14px;color:#555;line-height:1.7;margin-bottom:16px">
-        Your <strong>${foodName}</strong> has unfortunately spoiled.
-        That's okay — it happens! 💚<br/><br/>
-        <strong>Instead of feeling bad:</strong><br/>
-        ♻️ Compost it to give back to nature<br/>
-        🛒 Pick up a fresh one on your next grocery run<br/>
-        📅 Next time, set a reminder 2 days before expiry<br/><br/>
-        <em style="color:#888;font-size:13px">
-          Tip: Fresh ${foodName} lasts longer when stored correctly.
-          Check the storage tips in your dashboard!
-        </em>
+      <p style="font-size:13.5px;color:#555;line-height:1.75;margin-bottom:16px;text-align:left;background:#f9f9f7;padding:14px;border-radius:10px;border:1px solid #e8e8e0">
+        It can be disappointing when food spoils before cooking. But don't be hard on yourself — food waste happens to everyone! Here is how to make the best of it:<br/><br/>
+        ⚠️ <strong>Health Safety Warning:</strong> Do not cook or consume spoiled food to prevent foodborne illness.<br/>
+        💡 <strong>Smart Buying Tip:</strong> Next time, purchase a smaller quantity (e.g. 300g–500g instead of 1kg) or set a reminder 2 days before expiry.<br/>
+        🌱 <strong>Eco Composting:</strong> Compost spoiled organic food to return rich nutrients back to soil for plants!
       </p>
-      <div style="display:flex;gap:10px;justify-content:center;margin-top:16px">
-        <button class="btn" style="flex:1;justify-content:center" onclick="closeSpoiledAdvice()">
-          <i class="ti ti-arrow-left"></i> Back
+      <div style="display:flex;gap:10px;justify-content:center">
+        <button class="btn" style="flex:1;justify-content:center;padding:10px" onclick="closeSpoiledAdvice()">
+          <i class="ti ti-arrow-left"></i> Close
         </button>
-        <button class="btn btn-primary" style="flex:1;justify-content:center" onclick="closeSpoiledAdvice();nav('waste','tracker')">
-          🗑️ Log as Waste
+        <button class="btn btn-danger" style="flex:1;justify-content:center;padding:10px" onclick="closeSpoiledAdvice();markItemWasted('${foodName}')">
+          🗑️ Log as Wasted
         </button>
       </div>
     </div>
   `;
   document.body.appendChild(modal);
+}
+
+function showFreshFoodRecipes(foodName, category) {
+  window._filterIngredient = foodName;
+  nav('recipes', 'by-ingredient');
+}
+
+function renderJunkVsHealthyTracker() {
+  const total = appData.scans.length || 1;
+  const junkCount = appData.scans.filter(s => isJunkFoodItem(s)).length;
+  const healthyCount = total - junkCount;
+  const junkPct = Math.round((junkCount / total) * 100);
+  const healthyPct = 100 - junkPct;
+
+  return `
+    <div class="card" style="margin-bottom:16px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+        <div class="section-title" style="margin:0">🥗 Healthy Produce vs 🍟 Junk Food Ratio</div>
+        <span class="badge ${healthyPct >= 70 ? 'badge-green' : healthyPct >= 50 ? 'badge-amber' : 'badge-red'}">${healthyPct}% Healthy</span>
+      </div>
+      <div style="display:flex;height:16px;border-radius:8px;overflow:hidden;background:#e8e8e0;margin-bottom:10px">
+        <div style="width:${healthyPct}%;background:#1D9E75;transition:width .5s" title="Healthy Food: ${healthyCount}"></div>
+        <div style="width:${junkPct}%;background:#E24B4A;transition:width .5s" title="Junk Food: ${junkCount}"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:12px">
+        <span style="color:#0F6E56;font-weight:600">🥦 ${healthyCount} Healthy Items (${healthyPct}%)</span>
+        <span style="color:#A32D2D;font-weight:600">🍟 ${junkCount} Packaged/Junk Items (${junkPct}%)</span>
+      </div>
+      ${junkPct > 40 ? `
+        <div class="tip-card warn" style="margin-top:10px;font-size:12px">
+          <p>⚠️ <strong>Junk Food Notice:</strong> Packaged snacks make up ${junkPct}% of your recent scans. High sodium & processed sugars can impact long-term energy. Try adding more fresh fruits & vegetables!</p>
+        </div>
+      ` : `
+        <div class="tip-card info" style="margin-top:10px;font-size:12px">
+          <p>🌟 <strong>Great Balance!</strong> You are eating mostly fresh, wholesome produce. Keep up the nutritious diet!</p>
+        </div>
+      `}
+    </div>
+  `;
 }
 
 function computeStats(){
@@ -596,9 +654,8 @@ function computeStats(){
     return live === 'Fresh' || live === 'Good';
   }).length;
   appData.stats.expiring=inv.filter(i=>{
-    if(!i.expiryDate)return false;
-    const diff=(new Date(i.expiryDate)-today)/86400000;
-    return diff>=0&&diff<=2;
+    const live = recalcStatus(i);
+    return live === 'Expiring' || live === 'Aging';
   }).length;
   appData.stats.wasted=appData.waste.filter(w=>{
     const d=w.loggedAt?.toDate?.()||new Date(w.loggedAt);
@@ -607,7 +664,7 @@ function computeStats(){
   appData.stats.totalScans=appData.scans.length;
   const todayStr=today.toDateString();
   appData.stats.todayCalories=appData.scans.filter(s=>{
-    const d=s.scannedAt?.toDate?.()||new Date(s.scannedAt);
+    const d=getScanDate(s);
     return d.toDateString()===todayStr;
   }).reduce((sum,s)=>sum+(parseInt(s.calories)||0),0);
 }
@@ -616,13 +673,21 @@ function generateAlerts(){
   const today=new Date();
   appData.alerts=[];
   appData.inventory.forEach(item=>{
-    if(!item.expiryDate)return;
-    const exp=new Date(item.expiryDate);
-    const diff=Math.ceil((exp-today)/86400000);
-    if(diff<0)        appData.alerts.push({title:`${item.food} has expired!`,body:`Expired ${Math.abs(diff)} day(s) ago. Discard it.`,type:'critical',item});
-    else if(diff===0) appData.alerts.push({title:`Use ${item.food} TODAY`,body:`Expires today — cook or discard now.`,type:'critical',item});
-    else if(diff===1) appData.alerts.push({title:`${item.food} expires tomorrow!`,body:`Use it in a meal today or tomorrow.`,type:'critical',item});
-    else if(diff<=3)  appData.alerts.push({title:`${item.food} expiring in ${diff} days`,body:`Plan to use ${item.food} soon.`,type:'warning',item});
+    const live = recalcStatus(item);
+    const scanDate = getScanDate(item);
+    const shelfDays = parseInt(item.shelfDays) || 3;
+    const exp = new Date(scanDate.getTime() + shelfDays * 86400000);
+    const diff = Math.ceil((exp - today) / 86400000);
+
+    if (live === 'Spoiled' || diff < 0) {
+      appData.alerts.push({title:`${item.food} has spoiled!`,body:`Expired ${Math.abs(diff)} day(s) ago. Do not cook or eat.`,type:'critical',item});
+    } else if (diff === 0) {
+      appData.alerts.push({title:`Use ${item.food} TODAY`,body:`Expires today — cook now or log as used.`,type:'critical',item});
+    } else if (diff === 1 || diff === 2) {
+      appData.alerts.push({title:`${item.food} expires in ${diff} day(s)!`,body:`Did you use this food to cook? Click to mark as Used or get recipes.`,type:'warning',item});
+    } else if (diff <= 3) {
+      appData.alerts.push({title:`${item.food} aging soon (${diff} days)`,body:`Plan to use ${item.food} in your upcoming meals.`,type:'warning',item});
+    }
   });
   const cnt=appData.alerts.length;
   const badge=document.getElementById('alertCount');
@@ -1771,8 +1836,8 @@ function analyzeSmartLocalVision(base64, mime) {
       const centerSkinRatio = centerSkinPixels / (totalP * 0.36);
 
       // 1. REJECT HUMAN FACE / SELFIE / PERSON / BODY
-      // If skin pixels dominate the frame (>15%) or central portrait area (>16%), reject as human face/person!
-      if (upperSkinRatio > 0.14 || skinRatio > 0.16 || centerSkinRatio > 0.16) {
+      // If skin pixels are detected (>9% in upper/center frame or >10% total), strictly reject as human face/person!
+      if (upperSkinRatio > 0.08 || skinRatio > 0.10 || centerSkinRatio > 0.09) {
         resolve({ isFood: false, reason: "human_face" });
         return;
       }
@@ -2283,45 +2348,52 @@ function renderPage(module,tab){
 
     if(tab==='expiry-alerts'){
       const exp=appData.inventory.filter(i=>{
+        const live = recalcStatus(i);
+        if (live === 'Spoiled' || live === 'Expiring' || live === 'Aging') return true;
         if(!i.expiryDate)return false;
         return Math.ceil((new Date(i.expiryDate)-today)/86400000)<=3;
       });
       return`
-      ${exp.length?`<div class="tip-card danger"><p>🔴 ${exp.length} item(s) need attention</p></div>`:`<div class="tip-card"><p>🟢 No items expiring within 3 days!</p></div>`}
+      ${exp.length?`<div class="tip-card danger"><p>🔴 ${exp.length} item(s) need attention or have expired</p></div>`:`<div class="tip-card"><p>🟢 All food items are in good condition!</p></div>`}
       <table class="table" style="background:#fff;border-radius:12px;overflow:hidden">
-        <thead><tr><th>Item</th><th>Expiry</th><th>Days Left</th><th>Action</th><th>Status</th></tr></thead>
+        <thead><tr><th>Item</th><th>Expiry Date</th><th>Freshness Status</th><th>Action</th></tr></thead>
         <tbody>${exp.length?exp.map(item=>{
-          const diff=Math.ceil((new Date(item.expiryDate)-today)/86400000);
           const live = recalcStatus(item);
           const livePct = recalcPct(item);
+          const isSpoiled = (live === 'Spoiled' || livePct <= 0);
           return`<tr>
-            <td>${item.imageURL?`<img src="${item.imageURL}" style="width:28px;height:28px;border-radius:5px;object-fit:cover;vertical-align:middle;margin-right:5px"/>`:''} ${item.emoji||'🍽️'} ${item.food}</td>
-            <td style="color:#888">${item.expiryDate}</td>
-            <td style="font-weight:600;color:${diff<=0?'#E24B4A':diff===1?'#E24B4A':'#BA7517'}">${diff<=0?'Expired':diff+' day(s)'}</td>
+            <td>${item.imageURL?`<img src="${item.imageURL}" style="width:28px;height:28px;border-radius:5px;object-fit:cover;vertical-align:middle;margin-right:5px"/>`:''} ${item.emoji||'🍽️'} <strong>${item.food}</strong></td>
+            <td style="color:#888">${item.expiryDate||'Expired'}</td>
+            <td>${statusIcon(live,livePct)} <span class="badge badge-${statusColor(live)}">${live} (${livePct}% fresh)</span></td>
             <td>
-              <div style="display:flex;gap:4px">
-                <button class="btn btn-sm" style="padding:2px 6px;font-size:11px;background:#e1f5ee;color:#0F6E56;border:none" onclick="markItemUsed('${item.id||item.food}')">✅ Used</button>
-                <button class="btn btn-sm" style="padding:2px 6px;font-size:11px;background:#fde8e8;color:#A32D2D;border:none" onclick="markItemWasted('${item.id||item.food}')">🗑️ Wasted</button>
+              <div style="display:flex;gap:5px">
+                ${isSpoiled ? `
+                  <button class="btn btn-sm" style="padding:3px 8px;font-size:11px;background:#feecec;color:#A32D2D;border:1px solid #F7C1C1;font-weight:600" onclick="showSpoiledAdvice('${item.food}')">🥺 Spoiled Advice</button>
+                  <button class="btn btn-sm" style="padding:3px 8px;font-size:11px;background:#fde8e8;color:#A32D2D;border:none" onclick="markItemWasted('${item.id||item.food}')">🗑️ Wasted</button>
+                ` : `
+                  <button class="btn btn-sm" style="padding:3px 8px;font-size:11px;background:#dbeeff;color:#185FA5;border:1px solid #93C4F5;font-weight:600" onclick="showFreshFoodRecipes('${item.food}','${item.category||''}')">🍳 Recipes</button>
+                  <button class="btn btn-sm" style="padding:3px 8px;font-size:11px;background:#e1f5ee;color:#0F6E56;border:none" onclick="markItemUsed('${item.id||item.food}')">✅ Used</button>
+                `}
               </div>
             </td>
-            <td>${statusIcon(live,livePct)} <span class="badge badge-${statusColor(live)}">${live}</span></td>
           </tr>`;
-        }).join(''):`<tr><td colspan="5" style="text-align:center;color:#aaa;padding:20px">Nothing expiring soon!</td></tr>`}</tbody>
+        }).join(''):`<tr><td colspan="4" style="text-align:center;color:#aaa;padding:20px">No items expiring soon or spoiled!</td></tr>`}</tbody>
       </table>`;
     }
 
     if(tab==='food-history')return`
-      <div class="section-title">All Scans (${appData.scans.length} total)</div>
+      <div class="section-title">All Food Scans (${appData.scans.length} total)</div>
       ${appData.scans.length?`<table class="table" style="background:#fff;border-radius:12px;overflow:hidden">
-        <thead><tr><th>Photo</th><th>Food</th><th>Category</th><th>Scanned</th><th>Status</th><th>Shelf Life</th><th>Calories</th></tr></thead>
+        <thead><tr><th>Photo</th><th>Food Item</th><th>Category</th><th>Scanned Time</th><th>Status</th><th>Shelf Life</th><th>Calories</th></tr></thead>
         <tbody>${appData.scans.map(sc=>{
           const live = recalcStatus(sc);
           const livePct = recalcPct(sc);
+          const formatted = formatFullDate(sc.scannedAt);
           return `<tr>
             <td>${sc.imageURL?`<img src="${sc.imageURL}" style="width:36px;height:36px;border-radius:6px;object-fit:cover"/>`:sc.emoji||'🍽️'}</td>
             <td style="font-weight:600">${sc.food}</td>
             <td><span class="badge badge-gray">${sc.category}</span></td>
-            <td style="color:#aaa;font-size:12px">${timeAgo(sc.scannedAt)}</td>
+            <td style="color:#555;font-size:12px"><strong>${timeAgo(sc.scannedAt)}</strong>${formatted?`<br/><span style="color:#aaa;font-size:11px">${formatted}</span>`:''}</td>
             <td>${statusIcon(live,livePct)} <span class="badge badge-${statusColor(live)}">${live}</span></td>
             <td>${sc.shelfDays} days</td>
             <td>${sc.calories} kcal</td>
@@ -2602,6 +2674,7 @@ function renderPage(module,tab){
     const totalFat=appData.scans.reduce((a,s)=>a+(parseFloat(s.fat)||0),0).toFixed(1);
 
     if(tab==='summary')return`
+      ${renderJunkVsHealthyTracker()}
       <div class="grid4" style="margin-bottom:16px">
         <div class="card"><div class="card-title">Today's Calories</div><div class="card-val amber">${s.todayCalories}</div><div style="font-size:11px;color:#888;margin-top:4px">kcal logged</div></div>
         <div class="card"><div class="card-title">Avg Calories/Item</div><div class="card-val blue">${avgCal}</div></div>
