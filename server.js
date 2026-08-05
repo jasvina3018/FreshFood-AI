@@ -262,30 +262,90 @@ function analyzeServerVisionEngine(base64, mime, filename) {
     }
   }
 
+  // Category-specific food safety and spoilage logic per spec
+  let subType = "raw";
+  let shelfLifeBasis = "visual_inspection";
+  let healthRisks = "Store at proper temperature and consume before expiration.";
+  let storageRecommendation = "Refrigerate in a clean, dry, sealed container at 2°C-4°C.";
+
+  const lowerCat = category.toLowerCase();
+  if (lowerCat.includes('cooked') || lowerCat.includes('restaurant') || lowerCat.includes('thali')) {
+    subType = "cooked";
+    shelfDays = 2;
+    shelfLifeBasis = "category_default";
+    healthRisks = "Visual freshness cannot fully confirm bacterial safety for cooked food. Keep refrigerated and consume within 24-48 hours.";
+    storageRecommendation = "Refrigerate below 4°C in airtight container; reheat thoroughly before eating.";
+  } else if (lowerCat.includes('street') || lowerCat.includes('fast food')) {
+    subType = "cooked";
+    shelfDays = 0;
+    shelfLifeBasis = "category_default";
+    healthRisks = "Best consumed immediately (same day). Avoid storing street/fast food prolonged periods due to high spoilage & hygiene risk.";
+    storageRecommendation = "Consume fresh on same day; do not store prolonged in fridge.";
+  } else if (lowerCat.includes('meat') || lowerCat.includes('seafood') || lowerCat.includes('poultry')) {
+    subType = "raw";
+    shelfDays = 2;
+    shelfLifeBasis = "visual_inspection";
+    healthRisks = "⚠️ FOOD SAFETY WARNING: Cook to safe internal temperature (74°C/165°F). Keep raw meat/seafood isolated and refrigerated below 4°C.";
+    storageRecommendation = "Freeze immediately at -18°C or store in meat drawer below 2°C for max 1-2 days.";
+  } else if (lowerCat.includes('dairy')) {
+    subType = "raw";
+    shelfDays = 4;
+    shelfLifeBasis = "visual_inspection";
+    healthRisks = "Dairy spoils rapidly when exposed to warmth. Inspect for sour odor or curdling before consumption.";
+    storageRecommendation = "Refrigerate immediately at 2°C-4°C; keep tightly sealed.";
+  } else if (lowerCat.includes('snack') || lowerCat.includes('bakery') || lowerCat.includes('sweet')) {
+    subType = "packaged";
+    shelfDays = 60;
+    shelfLifeBasis = "category_default";
+    healthRisks = "Check package for sealed integrity and printed expiry date.";
+    storageRecommendation = "Store in a cool, dry pantry away from direct sunlight and moisture.";
+  } else if (lowerCat.includes('beverage')) {
+    subType = "beverage";
+    shelfDays = 3;
+    shelfLifeBasis = "category_default";
+    healthRisks = "Opened beverages spoil within 1-2 days. Keep refrigerated after opening.";
+    storageRecommendation = "Refrigerate after opening; keep cap sealed.";
+  }
+
+  const recipes = [
+    { name: `${foodName} Special`, time: "20 mins", difficulty: "Easy", calories: calories + 80, mealType: "Lunch", description: `Delicious ${foodName} prepared with aromatic herbs.`, keyIngredients: `${foodName}, Olive Oil, Herbs` },
+    { name: `Healthy ${foodName} Bowl`, time: "15 mins", difficulty: "Easy", calories: calories + 40, mealType: "Dinner", description: `Nutritious bowl featuring fresh ${foodName}.`, keyIngredients: `${foodName}, Greens, Lemon` },
+    { name: `Quick ${foodName} Stir-fry`, time: "10 mins", difficulty: "Easy", calories: calories + 60, mealType: "Snack", description: `Quick pan-sear ${foodName} with mild spices.`, keyIngredients: `${foodName}, Spices, Garlic` }
+  ];
+
   return {
     isFood: true,
+    rejectionReason: null,
+    foodName: foodName,
     food: foodName,
     emoji: emoji,
     category: category,
-    isCooked: isCooked,
-    isJunkFood: isJunkFood,
+    subType: subType,
+    confidencePct: 92,
+    freshnessStatus: status,
     status: status,
+    freshnessPct: status === "Spoiled" ? 35 : 92,
+    estimatedShelfLifeDays: shelfDays,
     shelfDays: shelfDays,
+    shelfLifeBasis: shelfLifeBasis,
     calories: calories,
-    vitamins: "Vitamin A, B-Complex, C",
-    minerals: "Potassium, Calcium, Iron",
     protein: protein,
     carbs: carbs,
     fat: fat,
     fiber: fiber,
+    vitamins: "Vitamin A, B-Complex, C",
+    minerals: "Potassium, Calcium, Iron",
+    healthBenefits: `Nutritious ${foodName} providing essential energy, dietary vitamins, and daily vitality.`,
     healthBenefit: `Nutritious ${foodName} providing essential energy, dietary vitamins, and daily vitality.`,
-    healthRisk: "Store at proper temperature and consume before expiration.",
-    storage: "Refrigerate in a clean, dry, sealed container at 2°C-4°C.",
-    safePeriod: `Best consumed within ${shelfDays} days`,
-    recommendation: status === "Spoiled" ? "Do Not Eat" : "Safe to Eat",
-    freshnessPct: status === "Spoiled" ? 35 : 92,
-    confidencePct: 92,
-    suggestedRecipes: [`${foodName} Special`, `Healthy ${foodName} Bowl`, `Quick ${foodName} Snack`]
+    healthRisks: healthRisks,
+    healthRisk: healthRisks,
+    storageRecommendation: storageRecommendation,
+    storage: storageRecommendation,
+    safePeriod: shelfDays === 0 ? "Consume Same Day" : `Best consumed within ${shelfDays} days`,
+    recommendation: status === "Spoiled" ? "Do Not Eat" : shelfDays === 0 ? "Consume Today" : "Safe to Eat",
+    recipes: recipes,
+    suggestedRecipes: recipes.map(r => r.name),
+    packagedLabel: { brand: null, expiryDateOnLabel: null, readFromOCR: false }
   };
 }
 
@@ -299,79 +359,128 @@ app.post("/api/analyze", async (req, res) => {
 
     const apiKey = process.env.ANTHROPIC_API_KEY || process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY || "";
     
-    if (apiKey && process.env.ANTHROPIC_API_KEY) {
-      try {
-        const prompt = `You are a strict food freshness expert AI with computer vision capability.
+    // SPEC SECTION 6: Vision-Model System Prompt
+    const visionSystemPrompt = `You are a food identification and freshness assessment system used inside a food-scanning app. You will be shown one photo. Analyze it and respond with ONLY a single valid JSON object — no markdown, no commentary, no code fences.
 
-STEP 1 — VALIDATION (check this first):
-- If the image shows a HUMAN FACE, PERSON, SELFIE, BODY PART → return {"isFood": false, "reason": "person", "message": "Human face or person photo detected. Please scan a real food item."}
-- If it shows ELECTRONICS, FURNITURE, VEHICLE, SCENERY, TEXT DOCUMENT → return {"isFood": false, "reason": "not_food", "message": "Non-food item detected. Please scan a food photo."}
+Step 1 — Determine if the image is food.
+If the main subject is a human face, a person, or a non-food object, set "isFood": false and "rejectionReason" to "human_face" or "no_food_detected" accordingly, and leave other fields null. Otherwise set "isFood": true.
 
-STEP 2 — FOOD IDENTIFICATION & FRESHNESS:
-- Identify exact food name, freshness status (Fresh, Aging, Expiring, Spoiled), calories, protein, carbs, fat, fiber, health benefits, health risks, storage tips, safe period, recommendation, suggested recipes.
+Step 2 — Identify the food precisely.
+Give the specific dish or item name (not just a broad category) if you can — e.g. "Chicken Biryani" rather than "Rice Dish", "Oreo Cookies" rather than "Snack". Classify it into one of: Fruit, Vegetable, Grain, Dairy, Meat, Seafood, Home-Cooked, Restaurant, Street Food, Fast Food, Packaged Snack, Bakery, Beverage, Dessert. Set "subType" to raw, cooked, packaged, or beverage. If the photo shows multiple distinct dishes (e.g. a thali), return a "items" array instead of a single object, one entry per dish, each using the same schema below.
 
-Respond ONLY with valid JSON:
+Step 3 — Assess freshness and estimate spoilage using category-specific logic:
+- Raw produce: judge from visible color, spotting, wilting, mold, texture.
+- Packaged goods: look for a printed expiry/best-before date in the image. If legible, use it directly and set shelfLifeBasis to "label_expiry_date". If not visible, use a sensible category default and set shelfLifeBasis to "category_default".
+- Dairy: assume a short shelf life (2-5 days) unless visual spoilage is obvious.
+- Meat, poultry, seafood: always include a food-safety warning in healthRisks regardless of apparent freshness (proper storage/cooking temperature guidance), since visual inspection alone cannot confirm safety for these categories.
+- Home-cooked or restaurant/hotel food: assume a 24-48 hour safe refrigerated window, and note in healthRisks that visual freshness cannot fully confirm bacterial safety for cooked food.
+- Street food and fast food: do not give a day-count. Set estimatedShelfLifeDays to 0 and note in healthRisks that it should be consumed the same day, plus a brief hygiene/moderation note.
+
+Step 4 — Provide nutrition, health information, and recipes.
+Give realistic calorie and macro estimates for a typical serving. Give 2-3 sentence health benefits and health risks. Suggest 4-6 recipes that can be made using or complementing this specific food item (not generic templates) — include name, estimated time, difficulty, approximate calories per serving, meal type, a one-line description, and key ingredients for each.
+
+Respond using exactly this JSON shape:
+
 {
-  "isFood": true,
-  "food": "exact food name",
-  "emoji": "emoji",
-  "category": "Fruit | Vegetable | Dairy | Grain | Cooked | Fast Food | Snack | Beverage | Meat | Seafood | Bakery",
-  "isCooked": false,
-  "isJunkFood": false,
-  "status": "Fresh | Aging | Expiring | Spoiled",
-  "shelfDays": 7,
-  "calories": 150,
-  "vitamins": "Vitamin C, B-Complex",
-  "minerals": "Iron, Potassium",
-  "protein": 2.5,
-  "carbs": 20.0,
-  "fat": 3.0,
-  "fiber": 2.0,
-  "healthBenefit": "Health benefit text",
-  "healthRisk": "Health risk text",
-  "storage": "Storage instructions",
-  "safePeriod": "Best consumed within X days",
-  "recommendation": "Safe to Eat | Eat Today | Use Soon | Do Not Eat",
-  "freshnessPct": 88,
-  "confidencePct": 92,
-  "suggestedRecipes": ["Recipe 1", "Recipe 2", "Recipe 3"]
-}`;
+  "isFood": boolean,
+  "rejectionReason": string|null,
+  "foodName": string,
+  "category": string,
+  "subType": string,
+  "confidencePct": number,
+  "freshnessStatus": string,
+  "freshnessPct": number,
+  "estimatedShelfLifeDays": number,
+  "shelfLifeBasis": string,
+  "calories": number,
+  "protein": number,
+  "carbs": number,
+  "fat": number,
+  "fiber": number,
+  "vitamins": string,
+  "minerals": string,
+  "healthBenefits": string,
+  "healthRisks": string,
+  "storageRecommendation": string,
+  "recipes": [
+    { "name": string, "time": string, "difficulty": string, "calories": number,
+      "mealType": string, "description": string, "keyIngredients": string }
+  ],
+  "packagedLabel": { "brand": string|null, "expiryDateOnLabel": string|null, "readFromOCR": boolean }
+}
 
-        const resp = await fetch("https://api.anthropic.com/v1/messages", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-api-key": apiKey,
-            "anthropic-version": "2023-06-01"
-          },
-          body: JSON.stringify({
-            model: "claude-sonnet-4-6",
-            max_tokens: 900,
-            messages: [{
-              role: "user",
-              content: [
-                { type: "image", source: { type: "base64", media_type: mime || "image/jpeg", data: base64 } },
-                { type: "text", text: prompt }
-              ]
-            }]
-          })
-        });
+If multiple food items are visible, respond with:
+{ "isFood": true, "items": [ <one object per item, same shape as above minus this wrapper> ] }`;
 
-        if (resp.ok) {
-          const data = await resp.json();
-          let raw = data.content[0].text.trim().replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
-          const s = raw.indexOf('{'), e = raw.lastIndexOf('}');
-          if (s !== -1 && e !== -1) {
-            const result = JSON.parse(raw.substring(s, e + 1));
-            return res.json({ success: true, result });
+    if (apiKey) {
+      // 1. ANTHROPIC CLAUDE API
+      if (process.env.ANTHROPIC_API_KEY) {
+        try {
+          const resp = await fetch("https://api.anthropic.com/v1/messages", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-api-key": process.env.ANTHROPIC_API_KEY,
+              "anthropic-version": "2023-06-01"
+            },
+            body: JSON.stringify({
+              model: "claude-3-5-sonnet-20241022",
+              max_tokens: 1200,
+              messages: [{
+                role: "user",
+                content: [
+                  { type: "image", source: { type: "base64", media_type: mime || "image/jpeg", data: base64 } },
+                  { type: "text", text: visionSystemPrompt }
+                ]
+              }]
+            })
+          });
+
+          if (resp.ok) {
+            const data = await resp.json();
+            let raw = data.content[0].text.trim().replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+            const s = raw.indexOf('{'), e = raw.lastIndexOf('}');
+            if (s !== -1 && e !== -1) {
+              const result = JSON.parse(raw.substring(s, e + 1));
+              return res.json({ success: true, result });
+            }
           }
+        } catch(err) {
+          console.warn("[ServerVision] Anthropic API error:", err.message);
         }
-      } catch(err) {
-        console.warn("[ServerVision] External API error:", err.message);
+      }
+
+      // 2. GEMINI VISION API
+      if (process.env.GEMINI_API_KEY) {
+        try {
+          const gResp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${process.env.GEMINI_API_KEY}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{
+                parts: [
+                  { inlineData: { mimeType: mime || "image/jpeg", data: base64 } },
+                  { text: visionSystemPrompt }
+                ]
+              }]
+            })
+          });
+          if (gResp.ok) {
+            const gData = await gResp.json();
+            const rawText = gData.candidates[0].content.parts[0].text.trim().replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+            const s = rawText.indexOf('{'), e = rawText.lastIndexOf('}');
+            if (s !== -1 && e !== -1) {
+              const result = JSON.parse(rawText.substring(s, e + 1));
+              return res.json({ success: true, result });
+            }
+          }
+        } catch(e) {
+          console.warn("[ServerVision] Gemini API error:", e.message);
+        }
       }
     }
 
-    // Server-side Image Classification Engine (ALWAYS returns valid result!)
+    // Offline / Server-side fallback engine
     const result = analyzeServerVisionEngine(base64, mime, filename);
     return res.json({ success: true, result });
 

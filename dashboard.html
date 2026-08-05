@@ -2408,7 +2408,7 @@ async function analyzeWithAI() {
     showToast('⚠️ Please upload a food photo or select a sample item first!');
     return;
   }
-  showOverlay('Processing image...');
+  showOverlay('Analyzing image with Vision AI...');
   try {
     let aiResult;
     let imageURL = window._pendingDataURL;
@@ -2420,80 +2420,69 @@ async function analyzeWithAI() {
       const base64 = window._pendingDataURL.split(',')[1];
       const mime = window._pendingFile ? window._pendingFile.type || 'image/jpeg' : 'image/jpeg';
 
-      // STEP 0 — MANDATORY Human Face & Person Rejection Check
-      updateOverlay('Checking image...');
-      const isFace = await detectHumanFace(base64, mime);
-      if (isFace) {
-        hideOverlay();
-        showNotFoodError(imageURL, '🚫 Human face or person photo detected! Human faces, selfies, and non-food images are strictly rejected. Please scan fruits, vegetables, grains, dairy, meals or beverages only.');
-        return;
+      // STEP 1 — MANDATORY Vision API Primary Path
+      updateOverlay('Identifying food & category...');
+      let visionResponse = null;
+      try {
+        const resp = await fetch(getApiBase() + '/api/analyze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ base64, mime, filename: window._pendingFile ? window._pendingFile.name : 'food.jpg' })
+        });
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data.success && data.result) {
+            visionResponse = data.result;
+          }
+        }
+      } catch(e) {
+        console.warn('Backend /api/analyze call failed, falling back to local vision engine:', e.message);
       }
 
-      updateOverlay('Identifying food in dataset...');
-
-      // Step 1: First check filename against dataset
-      const uploadedFileName = window._pendingFile ? window._pendingFile.name.toLowerCase() : '';
-      const fileNameMatch = matchFoodToDataset(uploadedFileName.replace(/[._-]/g, ' ').replace(/\.(jpg|jpeg|png|gif|webp|svg)$/i, ''));
-      if (fileNameMatch) {
-        // Great — filename directly tells us the food!
-        updateOverlay('Matched "' + fileNameMatch.displayName + '" in dataset...');
-        // Get a quick AI result for nutrition etc (may fail in offline)
-        let nutritionResult = {};
-        try {
-          nutritionResult = await callClaudeAI(base64, mime);
-        } catch(e) {}
-        // Check for face rejection from AI
-        if (nutritionResult && nutritionResult.isFood === false) {
+      if (visionResponse) {
+        if (visionResponse.isFood === false) {
           hideOverlay();
-          showNotFoodError(imageURL, 'Human face or non-food image detected.');
+          const reasonMsg = visionResponse.rejectionReason === 'human_face'
+            ? '🚫 Human face or person photo detected! Human faces, selfies, and non-food images are strictly rejected. Please scan fruits, vegetables, grains, dairy, meals or beverages only.'
+            : '🚫 Non-food item detected. Please scan a real food item.';
+          showNotFoodError(imageURL, reasonMsg);
           return;
         }
-        aiResult = buildReportFromDataset(fileNameMatch, nutritionResult || {});
-      } else {
-        // Step 2: Use AI/Claude or smart local vision to identify food
-        updateOverlay('AI analyzing food image...');
-        let rawResult = await callClaudeAI(base64, mime);
 
-        // Check for face rejection
-        if (!rawResult || rawResult.isFood === false) {
-          // If smart vision said not food, trust it
-          if (rawResult && rawResult.reason === 'human_face') {
-            hideOverlay();
-            showNotFoodError(imageURL, 'Human face or person image detected. Please upload a food photo.');
-            return;
-          }
-          // Otherwise try dataset matching before giving up
-          rawResult = rawResult || {};
-        }
-
-        // Step 3: Match AI-identified food name against real dataset
-        if (rawResult && rawResult.food) {
-          const datasetMatch = matchFoodToDataset(rawResult.food, rawResult.category);
-          if (datasetMatch) {
-            updateOverlay('Found "' + datasetMatch.displayName + '" in dataset...');
-            aiResult = buildReportFromDataset(datasetMatch, rawResult);
-          } else {
-            // Not in dataset — use AI result directly
-            aiResult = rawResult;
-          }
+        // Multi-item spread array support (e.g. thalis, buffets)
+        if (visionResponse.items && visionResponse.items.length > 0) {
+          aiResult = visionResponse.items[0];
+          aiResult._multiItems = visionResponse.items;
         } else {
-          // No AI result — use smart local vision as last resort
-          aiResult = await analyzeSmartLocalVision(base64, mime);
-          // Try dataset match on visual result too
-          if (aiResult && aiResult.food) {
-            const visualMatch = matchFoodToDataset(aiResult.food);
-            if (visualMatch) aiResult = buildReportFromDataset(visualMatch, aiResult);
-          }
+          aiResult = visionResponse;
         }
+      } else {
+        // STEP 2 — Last-resort offline fallback
+        updateOverlay('Running offline vision engine...');
+        const isFace = await detectHumanFace(base64, mime);
+        if (isFace) {
+          hideOverlay();
+          showNotFoodError(imageURL, '🚫 Human face or person photo detected! Please scan a real food item.');
+          return;
+        }
+        aiResult = await analyzeSmartLocalVision(base64, mime);
       }
     }
 
     hideOverlay();
 
     if (!aiResult || aiResult.isFood === false) {
-      showNotFoodError(imageURL, 'No recognizable food item detected. Human face or non-food image detected. Please scan a real food item.');
+      showNotFoodError(imageURL, 'No recognizable food item detected. Please scan a real food item.');
       return;
     }
+
+    // Ensure compatibility aliases
+    aiResult.food = aiResult.foodName || aiResult.food || 'Fresh Food Item';
+    aiResult.status = aiResult.freshnessStatus || aiResult.status || 'Fresh';
+    aiResult.shelfDays = aiResult.estimatedShelfLifeDays !== undefined ? aiResult.estimatedShelfLifeDays : (aiResult.shelfDays || 7);
+    aiResult.storage = aiResult.storageRecommendation || aiResult.storage || 'Refrigerate at 2-4°C';
+    aiResult.healthRisk = aiResult.healthRisks || aiResult.healthRisk || 'Store properly';
+    aiResult.healthBenefit = aiResult.healthBenefits || aiResult.healthBenefit || 'Nutritious & healthy';
 
     currentScanResult = { ...aiResult, imageURL };
     liveScanResult = { ...aiResult, imageURL };
@@ -2507,42 +2496,89 @@ async function analyzeWithAI() {
   }
 }
 
-function showResultPopup(r,imgURL){
-  document.getElementById('resultImg').src=imgURL;
-  const banner=document.getElementById('detectedFoodBanner');
-  const emojiEl=document.getElementById('detectedFoodEmoji');
-  const nameEl=document.getElementById('detectedFoodNameBig');
-  if(banner&&emojiEl&&nameEl){
-    emojiEl.textContent=r.emoji||'🍽️';
-    nameEl.textContent=r.food;
-    banner.style.display='flex';
+function showResultPopup(r, imgURL) {
+  document.getElementById('resultImg').src = imgURL;
+  const banner = document.getElementById('detectedFoodBanner');
+  const emojiEl = document.getElementById('detectedFoodEmoji');
+  const nameEl = document.getElementById('detectedFoodNameBig');
+  if (banner && emojiEl && nameEl) {
+    emojiEl.textContent = r.emoji || '🍽️';
+    nameEl.textContent = r.food;
+    banner.style.display = 'flex';
   }
-  document.getElementById('resultFoodName').innerHTML=
-    `<span style="font-size:26px">${r.emoji||'🍽️'}</span><span>${r.food}</span>`;
-  const bc=statusColor(r.status);
-  document.getElementById('resultBadge').innerHTML=
-    `${statusIcon(r.status,r.freshnessPct)}
+
+  document.getElementById('resultFoodName').innerHTML =
+    `<span style="font-size:26px">${r.emoji || '🍽️'}</span><span>${r.food}</span>`;
+
+  const bc = statusColor(r.status);
+  const subTypeBadge = r.subType ? `<span class="badge badge-gray" style="font-size:12px;padding:4px 10px;margin-left:6px;text-transform:uppercase">${r.subType}</span>` : '';
+  const basisBadge = r.shelfLifeBasis ? `<span class="badge badge-blue" style="font-size:12px;padding:4px 10px;margin-left:6px">📌 Basis: ${r.shelfLifeBasis.replace('_', ' ')}</span>` : '';
+
+  document.getElementById('resultBadge').innerHTML =
+    `${statusIcon(r.status, r.freshnessPct || 90)}
      <span class="badge badge-${bc}" style="font-size:13px;padding:5px 14px;margin-left:6px">${r.status}</span>
      <span class="badge badge-blue" style="font-size:13px;padding:5px 14px;margin-left:6px">${r.category}</span>
-     <span class="badge badge-green" style="font-size:13px;padding:5px 14px;margin-left:6px">🎯 ${r.confidencePct}% Confidence</span>
-     ${r.datasetMatched ? `<span class="badge" style="font-size:12px;padding:5px 12px;margin-left:6px;background:#0F6E56;color:#fff">✅ Dataset Match</span>` : ''}`;
-  document.getElementById('resultStats').innerHTML=`
+     ${subTypeBadge}
+     ${basisBadge}
+     <span class="badge badge-green" style="font-size:13px;padding:5px 14px;margin-left:6px">🎯 ${r.confidencePct || 92}% Confidence</span>`;
+
+  // OCR Packaged Label Box
+  let packagedBox = '';
+  if (r.packagedLabel && (r.packagedLabel.expiryDateOnLabel || r.packagedLabel.brand)) {
+    packagedBox = `
+      <div class="tip-card warn" style="margin-top:10px;background:#eef7ff;border-color:#93c4f5">
+        <p style="color:#185fa5;font-weight:600">🏷️ Packaged Label OCR Detected:</p>
+        <p style="color:#185fa5;font-size:12px">
+          ${r.packagedLabel.brand ? `Brand: <strong>${r.packagedLabel.brand}</strong><br/>` : ''}
+          ${r.packagedLabel.expiryDateOnLabel ? `Printed Expiry Date: <strong>${r.packagedLabel.expiryDateOnLabel}</strong> (OCR Read)` : ''}
+        </p>
+      </div>`;
+  }
+
+  // Food Safety Warning Box
+  let safetyBox = '';
+  if (r.healthRisk && (r.healthRisk.toLowerCase().includes('warning') || r.healthRisk.toLowerCase().includes('safety') || r.category.toLowerCase().includes('meat') || r.category.toLowerCase().includes('seafood') || r.category.toLowerCase().includes('street'))) {
+    safetyBox = `
+      <div class="tip-card danger" style="margin-top:10px">
+        <p style="color:#a32d2d;font-weight:600">⚠️ Food Safety &amp; Spoilage Notice:</p>
+        <p style="color:#a32d2d;font-size:12px">${r.healthRisk}</p>
+      </div>`;
+  }
+
+  // Dynamic Recipes List
+  let recipeRows = '';
+  const recipeList = r.recipes && r.recipes.length > 0 ? r.recipes : (r.suggestedRecipes ? r.suggestedRecipes.map(name => ({ name })) : []);
+  if (recipeList.length > 0) {
+    recipeRows = `
+      <div style="margin-top:14px;border-top:1px solid #e8e8e0;padding-top:12px">
+        <strong style="color:#1a1a18;font-size:13px;display:block;margin-bottom:8px">🍳 Suggested Complementary Recipes (${recipeList.length})</strong>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          ${recipeList.map(rec => typeof rec === 'string' ? `<div style="background:#f5f5f0;padding:8px 10px;border-radius:8px;font-size:12px">🍲 <strong>${rec}</strong></div>` : `
+            <div style="background:#f5f5f0;padding:8px 10px;border-radius:8px;font-size:12px">
+              <strong style="color:#0F6E56">🍲 ${rec.name}</strong>
+              <div style="font-size:11px;color:#666">${rec.time || '20m'} • ${rec.difficulty || 'Easy'} • ${rec.calories || 250} kcal</div>
+              ${rec.description ? `<div style="font-size:11px;color:#888;margin-top:2px">${rec.description}</div>` : ''}
+            </div>`).join('')}
+        </div>
+      </div>`;
+  }
+
+  document.getElementById('resultStats').innerHTML = `
+    ${packagedBox}
+    ${safetyBox}
     <div class="stat-row"><span style="color:#888">Food Name</span><strong style="color:#0F6E56;font-size:14px">${r.food}</strong></div>
-    <div class="stat-row"><span style="color:#888">Food Category</span><strong style="text-transform:capitalize">${r.category}</strong></div>
-    <div class="stat-row"><span style="color:#888">Fresh / Damaged</span><span class="badge badge-${bc}">${r.status} (${r.freshnessPct}% Fresh)</span></div>
-    <div class="stat-row"><span style="color:#888">Confidence Percentage</span><strong style="color:#1D9E75">${r.confidencePct}%</strong></div>
-    ${r.datasetMatched ? `<div class="stat-row" style="background:#f0faf6;border-radius:8px;padding:8px 12px"><span style="color:#0F6E56;font-weight:600">📂 Dataset</span><strong style="color:#0F6E56;font-size:12px">✅ ${r.datasetFreshCount} fresh + ${r.datasetDamagedCount} damaged samples found</strong></div>` : ''}
-    <div class="stat-row"><span style="color:#888">Calories</span><strong>${r.calories} kcal</strong></div>
-    <div class="stat-row"><span style="color:#888">Protein / Carbs / Fat / Fiber</span><strong>${r.protein}g / ${r.carbs}g / ${r.fat}g / ${r.fiber}g</strong></div>
-    <div class="stat-row"><span style="color:#888">Vitamins</span><strong>${r.vitamins}</strong></div>
-    <div class="stat-row"><span style="color:#888">Minerals</span><strong>${r.minerals}</strong></div>
-    <div class="stat-row"><span style="color:#888">Shelf Life</span><strong>${r.shelfDays} days</strong></div>
-    <div class="stat-row"><span style="color:#888">Safe Consumption Period</span><strong style="font-size:12px;color:#555">${r.safePeriod}</strong></div>
+    <div class="stat-row"><span style="color:#888">Food Category / Type</span><strong style="text-transform:capitalize">${r.category} (${r.subType || 'raw'})</strong></div>
+    <div class="stat-row"><span style="color:#888">Freshness Status</span><span class="badge badge-${bc}">${r.status} (${r.freshnessPct || 90}% Fresh)</span></div>
+    <div class="stat-row"><span style="color:#888">Confidence Rating</span><strong style="color:#1D9E75">${r.confidencePct || 92}%</strong></div>
+    <div class="stat-row"><span style="color:#888">Calories</span><strong>${r.calories || 0} kcal</strong></div>
+    <div class="stat-row"><span style="color:#888">Protein / Carbs / Fat / Fiber</span><strong>${r.protein || 0}g / ${r.carbs || 0}g / ${r.fat || 0}g / ${r.fiber || 0}g</strong></div>
+    <div class="stat-row"><span style="color:#888">Vitamins &amp; Minerals</span><strong>${r.vitamins || 'Essential nutrients'} ${r.minerals ? '• ' + r.minerals : ''}</strong></div>
+    <div class="stat-row"><span style="color:#888">Estimated Shelf Life</span><strong>${r.shelfDays === 0 ? 'Consume Same Day (0 days)' : r.shelfDays + ' days'}</strong></div>
     <div class="stat-row"><span style="color:#888">Storage Recommendation</span><span style="font-size:12px;color:#555;text-align:right;max-width:240px">${r.storage}</span></div>
     <div class="stat-row"><span style="color:#888">Health Benefits</span><span style="font-size:12px;color:#555;text-align:right;max-width:240px">${r.healthBenefit}</span></div>
-    <div class="stat-row"><span style="color:#888">Health Risk (if damaged)</span><span style="font-size:12px;color:${r.status==='Spoiled'?'#A32D2D':'#555'};text-align:right;max-width:240px">${r.healthRisk}</span></div>`;
-  document.getElementById('resultPopup').classList.add('show');
+    ${recipeRows}`;
 
+  document.getElementById('resultPopup').classList.add('show');
 }
 
 function closeResult(){
