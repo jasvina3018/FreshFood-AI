@@ -2209,6 +2209,12 @@ function analyzeSmartLocalVision(base64, mime) {
       const orangeRatio = orangePixels / nonSkinTotal;
       const whiteRatio = whitePixels / nonSkinTotal;
 
+      // Human face & person photo rejection check
+      if (skinRatio > 0.04) {
+        resolve({ isFood: false, reason: "human_face", message: "Human face or person photo detected. Please scan a real food item." });
+        return;
+      }
+
       // Blank / Dark check
       if (avgR < 15 && avgG < 15 && avgB < 15) {
         resolve({ isFood: false, reason: "blurry_dark" });
