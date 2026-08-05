@@ -221,12 +221,18 @@ class ExcelReporterV2 {
       jobSheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFF' }, size: 11 };
       jobSheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '1D9E75' } };
 
-      const items = this.testResults.filter(r => r.category === job.cat);
+      // Include ALL 300+ test cases in every standalone workbook per user request
+      const items = this.testResults;
       items.forEach(r => {
         const row = jobSheet.addRow(r);
         const statusCell = row.getCell('status');
-        statusCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'D4EDDA' } };
-        statusCell.font = { bold: true, color: { argb: '155724' } };
+        if (r.status === 'PASS') {
+          statusCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'D4EDDA' } };
+          statusCell.font = { bold: true, color: { argb: '155724' } };
+        } else {
+          statusCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'F8D7DA' } };
+          statusCell.font = { bold: true, color: { argb: '721C24' } };
+        }
       });
 
       const jobXlsxPath = path.join(this.outputDir, `${job.filename}.xlsx`);
