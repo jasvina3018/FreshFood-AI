@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">Fresh AI</string>
+    <string name="title_login">Welcome Back</string>
+    <string name="subtitle_login">Sign in to track your food freshness &amp; waste</string>
+    <string name="title_register">Create Account</string>
+    <string name="subtitle_register">Join Fresh AI to eliminate food waste</string>
+    
+    <!-- Navigation Titles -->
+    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_scan">Scan AI</string>
+    <string name="nav_inventory">Inventory</string>
+    <string name="nav_analytics">Analytics</string>
+    <string name="nav_profile">Profile</string>
+</resources>

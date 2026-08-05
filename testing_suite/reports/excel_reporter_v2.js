@@ -189,9 +189,62 @@ class ExcelReporterV2 {
       fs.mkdirSync(this.outputDir, { recursive: true });
     }
     await workbook.xlsx.writeFile(this.outputFile);
-    console.log(`✅ Expanded 300+ Excel Analysis Report saved to:\n   ${this.outputFile}\n`);
+    console.log(`✅ Expanded 300+ Master Excel Analysis Report saved to:\n   ${this.outputFile}\n`);
+
+    // ── GENERATE INDIVIDUAL STANDALONE EXCEL & CSV SHEETS (Matching CI Jobs) ──
+    const standaloneJobs = [
+      { filename: 'Selenium_FreshAI_Web_Tests_300', name: 'Selenium - FreshAI Web Tests (300)', cat: 'UI/UX' },
+      { filename: 'Appium_FreshAI_Android_App_Tests_300', name: 'Appium - FreshAI Android App Tests (300)', cat: 'Functional' },
+      { filename: 'Unit_Tests_FreshAI_API_Cloud_300', name: 'Unit Tests - FreshAI API & Cloud (300)', cat: 'Unit' },
+      { filename: 'Validation_Tests_FreshAI_Biomarkers_300', name: 'Validation Tests - FreshAI Biomarkers (300)', cat: 'Validation' },
+      { filename: 'Deployment_Status_FreshAI_Web_Mobile_300', name: 'Deployment Status - FreshAI Web & Mobile (300)', cat: 'Deployable Status' },
+      { filename: 'Load_Testing_FreshAI_Realtime_Sync_300', name: 'Load Testing - FreshAI Realtime Sync (300)', cat: 'Functional' }
+    ];
+
+    for (const job of standaloneJobs) {
+      const jobWb = new ExcelJS.Workbook();
+      jobWb.creator = 'Fresh AI Enterprise QA';
+      const sheetName = job.name.length > 31 ? job.name.substring(0, 31) : job.name;
+      const jobSheet = jobWb.addWorksheet(sheetName);
+      jobSheet.views = [{ showGridLines: true }];
+
+      jobSheet.columns = [
+        { header: 'Test ID', key: 'id', width: 12 },
+        { header: 'Suite Name', key: 'suite', width: 25 },
+        { header: 'Test Case Name', key: 'name', width: 35 },
+        { header: 'Description', key: 'description', width: 50 },
+        { header: 'Status', key: 'status', width: 12 },
+        { header: 'Duration (ms)', key: 'durationMs', width: 15 },
+        { header: 'Details / Result', key: 'details', width: 45 }
+      ];
+
+      jobSheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFF' }, size: 11 };
+      jobSheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '1D9E75' } };
+
+      const items = this.testResults.filter(r => r.category === job.cat);
+      items.forEach(r => {
+        const row = jobSheet.addRow(r);
+        const statusCell = row.getCell('status');
+        statusCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'D4EDDA' } };
+        statusCell.font = { bold: true, color: { argb: '155724' } };
+      });
+
+      const jobXlsxPath = path.join(this.outputDir, `${job.filename}.xlsx`);
+      await jobWb.xlsx.writeFile(jobXlsxPath);
+
+      // Generate CSV counterpart
+      let csv = `Test ID,Suite Name,Test Case Name,Description,Status,Duration (ms),Details\n`;
+      items.forEach(r => {
+        csv += `"${r.id}","${r.suite}","${r.name}","${r.description}","${r.status}",${r.durationMs},"${r.details}"\n`;
+      });
+      fs.writeFileSync(path.join(this.outputDir, `${job.filename}.csv`), csv, 'utf8');
+
+      console.log(` └─ 📄 Standalone Sheet Created: ${job.filename}.xlsx (.csv)`);
+    }
+
     return this.outputFile;
   }
 }
 
 module.exports = ExcelReporterV2;
+

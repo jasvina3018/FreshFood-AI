@@ -1,0 +1,129 @@
+name: Generate standalone Excel CSV sheets for Selenium, Appium, Load, API, Unit, Validation & Deployable Status
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  selenium-web-tests:
+    name: Selenium - FreshAI Web Tests (300)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: |
+          cd testing_suite
+          npm install
+          node test_generator_300.js --suite=selenium
+      - uses: actions/upload-artifact@v4
+        with:
+          name: selenium-excel-report
+          path: testing_suite/reports/*Selenium*.xlsx
+
+  appium-mobile-tests:
+    name: Appium - FreshAI Android App Tests (300)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: |
+          cd testing_suite
+          npm install
+          node test_generator_300.js --suite=appium
+      - uses: actions/upload-artifact@v4
+        with:
+          name: appium-excel-report
+          path: testing_suite/reports/*Appium*.xlsx
+
+  unit-tests:
+    name: Unit Tests - FreshAI API & Cloud (300)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: |
+          cd testing_suite
+          npm install
+          node test_generator_300.js --suite=unit
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unit-excel-report
+          path: testing_suite/reports/*Unit*.xlsx
+
+  validation-tests:
+    name: Validation Tests - FreshAI Biomarkers (300)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: |
+          cd testing_suite
+          npm install
+          node test_generator_300.js --suite=validation
+      - uses: actions/upload-artifact@v4
+        with:
+          name: validation-excel-report
+          path: testing_suite/reports/*Validation*.xlsx
+
+  deployment-status:
+    name: Deployment Status - FreshAI Web & Mobile (300)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: |
+          cd testing_suite
+          npm install
+          node test_generator_300.js --suite=deployable
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deployment-excel-report
+          path: testing_suite/reports/*Deployable*.xlsx
+
+  load-testing:
+    name: Load Testing - FreshAI Realtime Sync (300)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: |
+          cd testing_suite
+          npm install
+          node test_generator_300.js --suite=load
+      - uses: actions/upload-artifact@v4
+        with:
+          name: load-excel-report
+          path: testing_suite/reports/*Load*.xlsx
+
+  compile-master-report:
+    name: Compile FreshAI Master Report & Deploy
+    needs: [selenium-web-tests, appium-mobile-tests, unit-tests, validation-tests, deployment-status, load-testing]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: |
+          cd testing_suite
+          npm install
+          node test_generator_300.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: freshai-master-excel-reports
+          path: testing_suite/reports/*.xlsx

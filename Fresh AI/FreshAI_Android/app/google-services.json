@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "830356084128",
+    "project_id": "freshai-a52c6",
+    "storage_bucket": "freshai-a52c6.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:830356084128:android:593ee325b29ab02723c0c5",
+        "android_client_info": {
+          "package_name": "com.freshai.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAShXMdqbcbbdcAiAwgmErGV1X7f4ndf-M"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
