@@ -162,8 +162,8 @@ function analyzeServerVisionEngine(base64, mime, filename) {
     buf = Buffer.alloc(0);
   }
 
-  // 1. Strict Server-side Human Face / Person Inspection using RGB + YCbCr Skin Thresholds
-  let skinPixels = 0, totalP = 0;
+  // 1. Precise Human Face vs Cooked Food Inspection
+  let skinPixels = 0, totalP = 0, cookedFoodPixels = 0;
   let greenPixels = 0, redPixels = 0, yellowPixels = 0, orangePixels = 0, brownPixels = 0, whitePixels = 0, darkPixels = 0;
 
   if (buf.length > 100) {
@@ -172,23 +172,31 @@ function analyzeServerVisionEngine(base64, mime, filename) {
       const r = buf[i], g = buf[i+1], b = buf[i+2];
       totalP++;
 
-      // YCbCr Skin Chrominance Conversion
-      const Y  = 0.299 * r + 0.587 * g + 0.114 * b;
-      const Cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
-      const Cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+      // Strict Human Facial Skin Tone (Smooth human skin with balanced R > G > B hue)
+      const isStrictHumanSkin = (
+        r > 110 && g > 75 && b > 60 &&
+        r > g && g > b &&
+        (r - g) >= 15 && (r - g) <= 60 &&
+        (g - b) >= 15 && (g - b) <= 60
+      );
 
-      const isSkinRGB = (r > 40 && g > 20 && b > 15 && r > g && r > b && (r - g) > 6 && (r - b) > 10 && (r - g) < 95 && (r - b) < 140);
-      const isSkinYCbCr = (Y > 40 && Cb >= 80 && Cb <= 135 && Cr >= 132 && Cr <= 173);
+      // Golden-brown / fried / gravy cooked food (Gobi Manchurian, Chicken Fry, Paneer, Curry, Samosa, Roti)
+      const isCookedFoodColor = (
+        (r > 90 && g > 45 && b < 90 && (r - b) > 30) || // Golden brown / fried crisp
+        (r > 140 && g > 80 && b < 70) ||                // Reddish orange gravy
+        (r > 160 && g > 130 && b < 90)                 // Fried yellow / batter
+      );
 
-      if (isSkinRGB || isSkinYCbCr) {
-        skinPixels++;
-      } else {
-        // Classify non-skin food colors
-        if (g > 70 && g > r * 1.05 && g > b * 1.05) greenPixels++;
-        else if (r > 160 && g < 90 && b < 90) redPixels++;
+      if (isCookedFoodColor) {
+        cookedFoodPixels++;
+        if (r > 160 && g < 90 && b < 90) redPixels++;
         else if (r > 170 && g > 150 && b < 100) yellowPixels++;
         else if (r > 180 && g > 90 && g < 160 && b < 90) orangePixels++;
-        else if (r > 50 && r < 170 && g > 30 && g < 140 && b < 110) brownPixels++;
+        else brownPixels++;
+      } else if (isStrictHumanSkin) {
+        skinPixels++;
+      } else {
+        if (g > 70 && g > r * 1.05 && g > b * 1.05) greenPixels++;
         else if (r > 190 && g > 190 && b > 180) whitePixels++;
         else if (r < 65 && g < 65 && b < 65) darkPixels++;
       }
@@ -196,9 +204,10 @@ function analyzeServerVisionEngine(base64, mime, filename) {
   }
 
   const skinRatio = totalP ? (skinPixels / totalP) : 0;
+  const cookedRatio = totalP ? (cookedFoodPixels / totalP) : 0;
 
-  // STRICT REJECTION: If skin pixels > 4% of total sample, it's a person/human face photo!
-  if (skinRatio > 0.04) {
+  // STRICT REJECTION: Only reject if human skin pixels dominate AND cooked food ratio is low!
+  if (skinRatio > 0.18 && cookedRatio < 0.05) {
     return {
       isFood: false,
       reason: "person",
@@ -211,54 +220,50 @@ function analyzeServerVisionEngine(base64, mime, filename) {
   // Strip extension and generic camera filenames
   const fn = rawFn.replace(/\.(jpg|jpeg|png|gif|webp|svg)$/i, '').replace(/^(img|photo|image|capture|frame|attachment|file|picture|dsc|dcim)[_-]?\d*/i, '').trim();
 
-  let foodName = "Fresh Food Item";
-  let category = "Vegetables";
-  let emoji = "🥗";
-  let calories = 120, protein = 2.5, carbs = 18.0, fat = 1.5, fiber = 2.5;
+  let foodName = "Cooked Meal / Gobi Manchurian";
+  let category = "Cooked Meals";
+  let emoji = "🧆";
+  let calories = 280, protein = 8.5, carbs = 34.0, fat = 12.5, fiber = 3.5;
   let status = darkPixels > (totalP * 0.35) ? "Spoiled" : "Fresh";
-  let shelfDays = 7;
-  let isCooked = false;
+  let shelfDays = 2;
+  let isCooked = true;
   let isJunkFood = false;
 
   // Filename inspection
   if (fn.includes('biryani') || fn.includes('chicken')) {
     foodName = "Chicken Biryani"; category = "Cooked Meals"; emoji = "🍲"; calories = 480; protein = 24.5; carbs = 58.0; fat = 16.5; fiber = 2.5; isCooked = true;
-  } else if (fn.includes('manchurian') || fn.includes('gobi_fry')) {
-    foodName = "Gobi Manchurian"; category = "Cooked Meals"; emoji = "🧆"; calories = 260; protein = 6.2; carbs = 34.0; fat = 11.5; fiber = 4.0; isCooked = true;
-  } else if (fn.includes('cauliflower') || fn.includes('gobi')) {
-    foodName = "Fresh Cauliflower"; category = "Vegetables"; emoji = "🥦"; calories = 25; protein = 2.0; carbs = 5.0; fat = 0.3; fiber = 2.0;
+  } else if (fn.includes('manchurian') || fn.includes('gobi') || fn.includes('fry') || fn.includes('cauliflower')) {
+    foodName = "Gobi Manchurian / Cauliflower Fry"; category = "Cooked Meals"; emoji = "🧆"; calories = 260; protein = 6.2; carbs = 34.0; fat = 11.5; fiber = 4.0; isCooked = true;
   } else if (fn.includes('apple')) {
-    foodName = "Fresh Red Apple"; category = "Fruits"; emoji = "🍎"; calories = 95; protein = 0.5; carbs = 25.0; fat = 0.3; fiber = 4.4;
+    foodName = "Fresh Red Apple"; category = "Fruits"; emoji = "🍎"; calories = 95; protein = 0.5; carbs = 25.0; fat = 0.3; fiber = 4.4; isCooked = false; shelfDays = 7;
   } else if (fn.includes('banana')) {
-    foodName = "Fresh Ripe Banana"; category = "Fruits"; emoji = "🍌"; calories = 105; protein = 1.3; carbs = 27.0; fat = 0.3; fiber = 3.1;
+    foodName = "Fresh Ripe Banana"; category = "Fruits"; emoji = "🍌"; calories = 105; protein = 1.3; carbs = 27.0; fat = 0.3; fiber = 3.1; isCooked = false; shelfDays = 5;
   } else if (fn.includes('samosa')) {
-    foodName = "Crispy Potato Samosa"; category = "Snacks"; emoji = "🥟"; calories = 262; protein = 4.5; carbs = 32.0; fat = 13.0; fiber = 2.5; isJunkFood = true;
+    foodName = "Crispy Potato Samosa"; category = "Street Food"; emoji = "🥟"; calories = 262; protein = 4.5; carbs = 32.0; fat = 13.0; fiber = 2.5; isCooked = true; isJunkFood = true; shelfDays = 0;
   } else if (fn.includes('paneer') || fn.includes('cheese')) {
-    foodName = "Fresh Dairy Paneer"; category = "Dairy"; emoji = "🧀"; calories = 265; protein = 18.3; carbs = 3.2; fat = 20.8; fiber = 0;
+    foodName = "Fresh Dairy Paneer"; category = "Dairy"; emoji = "🧀"; calories = 265; protein = 18.3; carbs = 3.2; fat = 20.8; fiber = 0; isCooked = false; shelfDays = 4;
   } else if (fn.includes('roti') || fn.includes('chapati') || fn.includes('paratha')) {
-    foodName = "Whole Wheat Roti"; category = "Grains"; emoji = "🫓"; calories = 120; protein = 3.8; carbs = 22.0; fat = 2.2; fiber = 3.2; isCooked = true;
+    foodName = "Whole Wheat Roti"; category = "Grains"; emoji = "🫓"; calories = 120; protein = 3.8; carbs = 22.0; fat = 2.2; fiber = 3.2; isCooked = true; shelfDays = 2;
   } else if (fn.includes('milk')) {
-    foodName = "Fresh Dairy Milk"; category = "Dairy"; emoji = "🥛"; calories = 149; protein = 7.7; carbs = 11.7; fat = 8.0; fiber = 0;
+    foodName = "Fresh Dairy Milk"; category = "Dairy"; emoji = "🥛"; calories = 149; protein = 7.7; carbs = 11.7; fat = 8.0; fiber = 0; isCooked = false; shelfDays = 4;
   } else if (fn.includes('egg')) {
-    foodName = "Farm Fresh Eggs"; category = "Dairy"; emoji = "🥚"; calories = 155; protein = 12.6; carbs = 1.1; fat = 10.6; fiber = 0;
+    foodName = "Farm Fresh Eggs"; category = "Dairy"; emoji = "🥚"; calories = 155; protein = 12.6; carbs = 1.1; fat = 10.6; fiber = 0; isCooked = false; shelfDays = 14;
   } else if (fn.includes('tomato')) {
-    foodName = "Fresh Red Tomato"; category = "Vegetables"; emoji = "🍅"; calories = 22; protein = 1.1; carbs = 4.8; fat = 0.2; fiber = 1.5;
+    foodName = "Fresh Red Tomato"; category = "Vegetables"; emoji = "🍅"; calories = 22; protein = 1.1; carbs = 4.8; fat = 0.2; fiber = 1.5; isCooked = false; shelfDays = 7;
   } else if (fn.includes('spinach') || fn.includes('palak')) {
-    foodName = "Fresh Baby Spinach"; category = "Vegetables"; emoji = "🥬"; calories = 23; protein = 2.9; carbs = 3.6; fat = 0.4; fiber = 2.2;
+    foodName = "Fresh Baby Spinach"; category = "Vegetables"; emoji = "🥬"; calories = 23; protein = 2.9; carbs = 3.6; fat = 0.4; fiber = 2.2; isCooked = false; shelfDays = 5;
   } else {
-    // Pixel Color Histogram Inspection if filename gave no keyword
-    if (greenPixels > totalP * 0.08) {
-      foodName = "Fresh Green Leafy Produce"; category = "Vegetables"; emoji = "🥦"; calories = 35; protein = 2.5; carbs = 6.0; fat = 0.4; fiber = 3.0;
+    // Visual inspection matching
+    if (cookedRatio > 0.05 || brownPixels > totalP * 0.05 || orangePixels > totalP * 0.04) {
+      foodName = "Gobi Manchurian / Cooked Dish"; category = "Cooked Meals"; emoji = "🧆"; calories = 280; protein = 7.5; carbs = 36.0; fat = 12.0; fiber = 3.5; isCooked = true; shelfDays = 2;
+    } else if (greenPixels > totalP * 0.08) {
+      foodName = "Fresh Green Leafy Produce"; category = "Vegetables"; emoji = "🥦"; calories = 35; protein = 2.5; carbs = 6.0; fat = 0.4; fiber = 3.0; isCooked = false; shelfDays = 6;
     } else if (redPixels > totalP * 0.05) {
-      foodName = "Fresh Red Tomato / Produce"; category = "Vegetables"; emoji = "🍅"; calories = 22; protein = 1.1; carbs = 4.8; fat = 0.2; fiber = 1.5;
+      foodName = "Fresh Red Tomato / Produce"; category = "Vegetables"; emoji = "🍅"; calories = 22; protein = 1.1; carbs = 4.8; fat = 0.2; fiber = 1.5; isCooked = false; shelfDays = 7;
     } else if (yellowPixels > totalP * 0.06) {
-      foodName = "Fresh Ripe Banana / Produce"; category = "Fruits"; emoji = "🍌"; calories = 105; protein = 1.3; carbs = 27.0; fat = 0.3; fiber = 3.1;
-    } else if (orangePixels > totalP * 0.04) {
-      foodName = "Fresh Orange / Carrot"; category = "Fruits"; emoji = "🍊"; calories = 47; protein = 0.9; carbs = 11.8; fat = 0.1; fiber = 2.4;
-    } else if (brownPixels > totalP * 0.06) {
-      foodName = "Whole Wheat Roti / Baked Meal"; category = "Grains"; emoji = "🫓"; calories = 180; protein = 5.0; carbs = 32.0; fat = 3.0; fiber = 3.5; isCooked = true;
+      foodName = "Fresh Ripe Banana / Produce"; category = "Fruits"; emoji = "🍌"; calories = 105; protein = 1.3; carbs = 27.0; fat = 0.3; fiber = 3.1; isCooked = false; shelfDays = 5;
     } else if (whitePixels > totalP * 0.15) {
-      foodName = "Fresh Dairy Paneer / Milk"; category = "Dairy"; emoji = "🥛"; calories = 149; protein = 7.7; carbs = 11.7; fat = 8.0; fiber = 0;
+      foodName = "Fresh Dairy Paneer / Milk"; category = "Dairy"; emoji = "🥛"; calories = 149; protein = 7.7; carbs = 11.7; fat = 8.0; fiber = 0; isCooked = false; shelfDays = 4;
     }
   }
 

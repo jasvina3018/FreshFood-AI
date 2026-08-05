@@ -2118,13 +2118,16 @@ async function detectHumanFace(base64, mime) {
     });
     if (apiResp.ok) {
       const data = await apiResp.json();
-      if (data.result && data.result.isFood === false && (data.result.reason === 'person' || data.result.reason === 'human_face')) {
+      if (data.result && data.result.isFood === false && (data.result.reason === 'person' || data.result.reason === 'human_face' || data.result.rejectionReason === 'human_face')) {
         return true;
+      }
+      if (data.result && data.result.isFood === true) {
+        return false; // Server confirmed it is food!
       }
     }
   } catch(e) {}
 
-  // Client-side face detector fallback
+  // Client-side strict human skin & face geometry detector fallback
   return new Promise((resolve) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
@@ -2137,16 +2140,21 @@ async function detectHumanFace(base64, mime) {
       ctx.drawImage(img, 0, 0, w, h);
       const pixels = ctx.getImageData(0, 0, w, h).data;
       const totalP = w * h;
-      let skinPixels = 0, foodColorCount = 0;
+      let skinPixels = 0, cookedFoodPixels = 0;
       for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
           const i = (y * w + x) * 4;
           const r = pixels[i], g = pixels[i+1], b = pixels[i+2];
-          if ((g > 70 && g > r * 1.12 && g > b * 1.12) || (r > 160 && g < 80 && b < 80) || (r > 190 && g > 170 && b < 90)) foodColorCount++;
-          if (r > 20 && g > 12 && b > 8 && r > g && r > b && (r - g) >= 3 && (r - b) >= 6 && (r - g) < 95 && (r - b) < 140) skinPixels++;
+
+          const isStrictHumanSkin = (r > 120 && g > 75 && b > 65 && r > g && g > b && (r - g) >= 15 && (r - g) <= 60 && (g - b) >= 15 && (g - b) <= 60);
+          const isCookedFood = ((r > 90 && g > 45 && b < 90 && (r - b) > 30) || (r > 140 && g > 80 && b < 70) || (r > 160 && g > 130 && b < 90));
+
+          if (isCookedFood) cookedFoodPixels++;
+          else if (isStrictHumanSkin) skinPixels++;
         }
       }
-      resolve((skinPixels / totalP > 0.035) && (foodColorCount / totalP < 0.08));
+      // Only reject if skin pixels dominate (18%+) and no cooked food is present
+      resolve((skinPixels / totalP > 0.18) && (cookedFoodPixels / totalP < 0.05));
     };
     img.onerror = () => resolve(false);
   });
@@ -2165,7 +2173,7 @@ function analyzeSmartLocalVision(base64, mime) {
       ctx.drawImage(img, 0, 0, w, h);
       const pixels = ctx.getImageData(0, 0, w, h).data;
 
-      let skinPixels = 0, upperSkinPixels = 0, centerSkinPixels = 0;
+      let skinPixels = 0, cookedFoodPixels = 0;
       let darkPixels = 0, brownPixels = 0, greenPixels = 0, redPixels = 0, yellowPixels = 0, orangePixels = 0, whitePixels = 0;
       let sumR = 0, sumG = 0, sumB = 0, totalP = w * h;
 
@@ -2175,17 +2183,17 @@ function analyzeSmartLocalVision(base64, mime) {
           const r = pixels[i], g = pixels[i+1], b = pixels[i+2];
           sumR += r; sumG += g; sumB += b;
 
-          // Precise Human Facial Skin Detection
-          const isFaceSkin = (r > 40 && g > 22 && b > 15 && r > g && r > b && (r - g) > 6 && (r - b) > 10 && (r - g) < 95 && (r - b) < 140 && (r - Math.min(g, b)) > 10);
+          const isStrictHumanSkin = (r > 120 && g > 75 && b > 65 && r > g && g > b && (r - g) >= 15 && (r - g) <= 60 && (g - b) >= 15 && (g - b) <= 60);
+          const isCookedFood = ((r > 90 && g > 45 && b < 90 && (r - b) > 30) || (r > 140 && g > 80 && b < 70) || (r > 160 && g > 130 && b < 90));
 
-          if (isFaceSkin) {
+          if (isCookedFood) {
+            cookedFoodPixels++;
+            if (r > 160 && g < 90 && b < 90) redPixels++;
+            else if (r > 170 && g > 150 && b < 100) yellowPixels++;
+            else if (r > 180 && g > 90 && g < 160 && b < 90) orangePixels++;
+            else brownPixels++;
+          } else if (isStrictHumanSkin) {
             skinPixels++;
-            if (y < h * 0.65) upperSkinPixels++;
-            if (x >= w * 0.15 && x <= w * 0.85 && y >= h * 0.10 && y <= h * 0.75) centerSkinPixels++;
-            continue; // EXCLUDE facial skin pixels from food color analysis
-          }
-
-          if (r < 75 && g < 65 && b < 60) darkPixels++;
           else if (r > 170 && g > 75 && g < 150 && b < 90 && (r - b) > 100) orangePixels++;
           else if (r > 45 && r < 170 && g > 25 && g < 140 && b < 110) brownPixels++;
           else if (g > r * 1.05 && g > b * 1.05) greenPixels++;
