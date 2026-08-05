@@ -2194,31 +2194,27 @@ function analyzeSmartLocalVision(base64, mime) {
             else brownPixels++;
           } else if (isStrictHumanSkin) {
             skinPixels++;
-          else if (r > 170 && g > 75 && g < 150 && b < 90 && (r - b) > 100) orangePixels++;
-          else if (r > 45 && r < 170 && g > 25 && g < 140 && b < 110) brownPixels++;
-          else if (g > r * 1.05 && g > b * 1.05) greenPixels++;
-          else if (r > 140 && r > g * 1.3 && r > b * 1.3) redPixels++;
-          else if (r > 140 && g > 120 && b < 130) yellowPixels++;
-          else if (r > 170 && r > 170 && b > 155) whitePixels++;
+          } else {
+            if (r > 170 && g > 75 && g < 150 && b < 90 && (r - b) > 100) orangePixels++;
+            else if (r > 45 && r < 170 && g > 25 && g < 140 && b < 110) brownPixels++;
+            else if (g > r * 1.05 && g > b * 1.05) greenPixels++;
+            else if (r > 140 && r > g * 1.3 && r > b * 1.3) redPixels++;
+            else if (r > 140 && g > 120 && b < 130) yellowPixels++;
+            else if (r > 170 && r > 170 && b > 155) whitePixels++;
+            else if (r < 65 && g < 65 && b < 65) darkPixels++;
+          }
         }
       }
 
       const avgR = sumR / totalP, avgG = sumG / totalP, avgB = sumB / totalP;
       const skinRatio = skinPixels / totalP;
-      const upperSkinRatio = upperSkinPixels / (totalP * 0.65);
-      const centerSkinRatio = centerSkinPixels / (totalP * 0.52);
+      const cookedRatio = cookedFoodPixels / totalP;
 
       const nonSkinTotal = Math.max(1, totalP - skinPixels);
       const darkRatio = darkPixels / nonSkinTotal;
-      const brownRatio = brownPixels / nonSkinTotal;
-      const greenRatio = greenPixels / nonSkinTotal;
-      const redRatio = redPixels / nonSkinTotal;
-      const yellowRatio = yellowPixels / nonSkinTotal;
-      const orangeRatio = orangePixels / nonSkinTotal;
-      const whiteRatio = whitePixels / nonSkinTotal;
 
-      // Human face & person photo rejection check
-      if (skinRatio > 0.04) {
+      // Human face & person photo rejection check (only if skin ratio dominates and no cooked food)
+      if (skinRatio > 0.18 && cookedRatio < 0.05) {
         resolve({ isFood: false, reason: "human_face", message: "Human face or person photo detected. Please scan a real food item." });
         return;
       }
