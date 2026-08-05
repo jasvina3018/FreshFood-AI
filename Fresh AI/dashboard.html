@@ -2549,22 +2549,26 @@ function showResultPopup(r, imgURL) {
       </div>`;
   }
 
-  // Dynamic Recipes List
+  // Dynamic Recipes List (Only for RAW ingredients, suppress for COOKED foods per spec)
   let recipeRows = '';
-  const recipeList = r.recipes && r.recipes.length > 0 ? r.recipes : (r.suggestedRecipes ? r.suggestedRecipes.map(name => ({ name })) : []);
-  if (recipeList.length > 0) {
-    recipeRows = `
-      <div style="margin-top:14px;border-top:1px solid #e8e8e0;padding-top:12px">
-        <strong style="color:#1a1a18;font-size:13px;display:block;margin-bottom:8px">🍳 Suggested Complementary Recipes (${recipeList.length})</strong>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-          ${recipeList.map(rec => typeof rec === 'string' ? `<div style="background:#f5f5f0;padding:8px 10px;border-radius:8px;font-size:12px">🍲 <strong>${rec}</strong></div>` : `
-            <div style="background:#f5f5f0;padding:8px 10px;border-radius:8px;font-size:12px">
-              <strong style="color:#0F6E56">🍲 ${rec.name}</strong>
-              <div style="font-size:11px;color:#666">${rec.time || '20m'} • ${rec.difficulty || 'Easy'} • ${rec.calories || 250} kcal</div>
-              ${rec.description ? `<div style="font-size:11px;color:#888;margin-top:2px">${rec.description}</div>` : ''}
-            </div>`).join('')}
-        </div>
-      </div>`;
+  const isCookedFoodItem = r.isCooked || r.subType === 'cooked' || (r.category && (r.category.toLowerCase().includes('cooked') || r.category.toLowerCase().includes('fast') || r.category.toLowerCase().includes('street') || r.category.toLowerCase().includes('restaurant')));
+  
+  if (!isCookedFoodItem) {
+    const recipeList = r.recipes && r.recipes.length > 0 ? r.recipes : (r.suggestedRecipes ? r.suggestedRecipes.map(name => ({ name })) : []);
+    if (recipeList.length > 0) {
+      recipeRows = `
+        <div style="margin-top:14px;border-top:1px solid #e8e8e0;padding-top:12px">
+          <strong style="color:#1a1a18;font-size:13px;display:block;margin-bottom:8px">🍳 Suggested Complementary Recipes (${recipeList.length})</strong>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            ${recipeList.map(rec => typeof rec === 'string' ? `<div style="background:#f5f5f0;padding:8px 10px;border-radius:8px;font-size:12px">🍲 <strong>${rec}</strong></div>` : `
+              <div style="background:#f5f5f0;padding:8px 10px;border-radius:8px;font-size:12px">
+                <strong style="color:#0F6E56">🍲 ${rec.name}</strong>
+                <div style="font-size:11px;color:#666">${rec.time || '20m'} • ${rec.difficulty || 'Easy'} • ${rec.calories || 250} kcal</div>
+                ${rec.description ? `<div style="font-size:11px;color:#888;margin-top:2px">${rec.description}</div>` : ''}
+              </div>`).join('')}
+          </div>
+        </div>`;
+    }
   }
 
   document.getElementById('resultStats').innerHTML = `

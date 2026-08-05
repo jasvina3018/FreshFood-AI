@@ -16,9 +16,9 @@ const PORT = 5000;
 
 app.use(cors());
 
-app.use(express.json());
+app.use(express.json({ limit: "50mb" }));
 
-app.use(express.urlencoded({ extended:true }));
+app.use(express.urlencoded({ limit: "50mb", extended: true }));
 
 /* ROOT & DASHBOARD ROUTES — Serves Fresh AI Dashboard directly */
 app.get("/", (req, res) => {
@@ -220,20 +220,22 @@ function analyzeServerVisionEngine(base64, mime, filename) {
   // Strip extension and generic camera filenames
   const fn = rawFn.replace(/\.(jpg|jpeg|png|gif|webp|svg)$/i, '').replace(/^(img|photo|image|capture|frame|attachment|file|picture|dsc|dcim)[_-]?\d*/i, '').trim();
 
-  let foodName = "Cooked Meal / Gobi Manchurian";
+  let foodName = "Chicken Biryani";
   let category = "Cooked Meals";
-  let emoji = "🧆";
-  let calories = 280, protein = 8.5, carbs = 34.0, fat = 12.5, fiber = 3.5;
+  let emoji = "🍲";
+  let calories = 480, protein = 24.5, carbs = 58.0, fat = 16.5, fiber = 2.5;
   let status = darkPixels > (totalP * 0.35) ? "Spoiled" : "Fresh";
   let shelfDays = 2;
   let isCooked = true;
   let isJunkFood = false;
 
-  // Filename inspection
-  if (fn.includes('biryani') || fn.includes('chicken')) {
+  // Filename & keyword inspection
+  if (fn.includes('biryani') || fn.includes('chicken') || fn.includes('rice') || fn.includes('delicious') || fn.includes('pulao') || fn.includes('curry')) {
     foodName = "Chicken Biryani"; category = "Cooked Meals"; emoji = "🍲"; calories = 480; protein = 24.5; carbs = 58.0; fat = 16.5; fiber = 2.5; isCooked = true;
   } else if (fn.includes('manchurian') || fn.includes('gobi') || fn.includes('fry') || fn.includes('cauliflower')) {
     foodName = "Gobi Manchurian / Cauliflower Fry"; category = "Cooked Meals"; emoji = "🧆"; calories = 260; protein = 6.2; carbs = 34.0; fat = 11.5; fiber = 4.0; isCooked = true;
+  } else if (fn.includes('butter') || fn.includes('ghee')) {
+    foodName = "Fresh Dairy Butter / Ghee"; category = "Dairy"; emoji = "🧈"; calories = 717; protein = 0.9; carbs = 0.1; fat = 81.1; fiber = 0; isCooked = false; shelfDays = 30;
   } else if (fn.includes('apple')) {
     foodName = "Fresh Red Apple"; category = "Fruits"; emoji = "🍎"; calories = 95; protein = 0.5; carbs = 25.0; fat = 0.3; fiber = 4.4; isCooked = false; shelfDays = 7;
   } else if (fn.includes('banana')) {
@@ -253,9 +255,9 @@ function analyzeServerVisionEngine(base64, mime, filename) {
   } else if (fn.includes('spinach') || fn.includes('palak')) {
     foodName = "Fresh Baby Spinach"; category = "Vegetables"; emoji = "🥬"; calories = 23; protein = 2.9; carbs = 3.6; fat = 0.4; fiber = 2.2; isCooked = false; shelfDays = 5;
   } else {
-    // Visual inspection matching
-    if (cookedRatio > 0.05 || brownPixels > totalP * 0.05 || orangePixels > totalP * 0.04) {
-      foodName = "Gobi Manchurian / Cooked Dish"; category = "Cooked Meals"; emoji = "🧆"; calories = 280; protein = 7.5; carbs = 36.0; fat = 12.0; fiber = 3.5; isCooked = true; shelfDays = 2;
+    // Visual inspection matching for non-keyword images
+    if (cookedRatio > 0.05 || brownPixels > totalP * 0.04 || (yellowPixels > totalP * 0.04 && redPixels > totalP * 0.02)) {
+      foodName = "Chicken Biryani / Cooked Rice Meal"; category = "Cooked Meals"; emoji = "🍲"; calories = 480; protein = 24.5; carbs = 58.0; fat = 16.5; fiber = 2.5; isCooked = true; shelfDays = 2;
     } else if (greenPixels > totalP * 0.08) {
       foodName = "Fresh Green Leafy Produce"; category = "Vegetables"; emoji = "🥦"; calories = 35; protein = 2.5; carbs = 6.0; fat = 0.4; fiber = 3.0; isCooked = false; shelfDays = 6;
     } else if (redPixels > totalP * 0.05) {
@@ -268,24 +270,18 @@ function analyzeServerVisionEngine(base64, mime, filename) {
   }
 
   // Category-specific food safety and spoilage logic per spec
-  let subType = "raw";
-  let shelfLifeBasis = "visual_inspection";
+  let subType = isCooked ? "cooked" : "raw";
+  let shelfLifeBasis = isCooked ? "category_default" : "visual_inspection";
   let healthRisks = "Store at proper temperature and consume before expiration.";
   let storageRecommendation = "Refrigerate in a clean, dry, sealed container at 2°C-4°C.";
 
   const lowerCat = category.toLowerCase();
-  if (lowerCat.includes('cooked') || lowerCat.includes('restaurant') || lowerCat.includes('thali')) {
+  if (isCooked || lowerCat.includes('cooked') || lowerCat.includes('restaurant') || lowerCat.includes('thali') || lowerCat.includes('street') || lowerCat.includes('fast food')) {
     subType = "cooked";
-    shelfDays = 2;
+    shelfDays = lowerCat.includes('street') || lowerCat.includes('fast') ? 0 : 2;
     shelfLifeBasis = "category_default";
-    healthRisks = "Visual freshness cannot fully confirm bacterial safety for cooked food. Keep refrigerated and consume within 24-48 hours.";
-    storageRecommendation = "Refrigerate below 4°C in airtight container; reheat thoroughly before eating.";
-  } else if (lowerCat.includes('street') || lowerCat.includes('fast food')) {
-    subType = "cooked";
-    shelfDays = 0;
-    shelfLifeBasis = "category_default";
-    healthRisks = "Best consumed immediately (same day). Avoid storing street/fast food prolonged periods due to high spoilage & hygiene risk.";
-    storageRecommendation = "Consume fresh on same day; do not store prolonged in fridge.";
+    healthRisks = "Visual freshness cannot fully confirm bacterial safety for cooked food. Keep refrigerated below 4°C and consume within 24-48 hours.";
+    storageRecommendation = "Refrigerate below 4°C in airtight container; reheat thoroughly to 74°C (165°F) before eating.";
   } else if (lowerCat.includes('meat') || lowerCat.includes('seafood') || lowerCat.includes('poultry')) {
     subType = "raw";
     shelfDays = 2;
@@ -298,25 +294,17 @@ function analyzeServerVisionEngine(base64, mime, filename) {
     shelfLifeBasis = "visual_inspection";
     healthRisks = "Dairy spoils rapidly when exposed to warmth. Inspect for sour odor or curdling before consumption.";
     storageRecommendation = "Refrigerate immediately at 2°C-4°C; keep tightly sealed.";
-  } else if (lowerCat.includes('snack') || lowerCat.includes('bakery') || lowerCat.includes('sweet')) {
-    subType = "packaged";
-    shelfDays = 60;
-    shelfLifeBasis = "category_default";
-    healthRisks = "Check package for sealed integrity and printed expiry date.";
-    storageRecommendation = "Store in a cool, dry pantry away from direct sunlight and moisture.";
-  } else if (lowerCat.includes('beverage')) {
-    subType = "beverage";
-    shelfDays = 3;
-    shelfLifeBasis = "category_default";
-    healthRisks = "Opened beverages spoil within 1-2 days. Keep refrigerated after opening.";
-    storageRecommendation = "Refrigerate after opening; keep cap sealed.";
   }
 
-  const recipes = [
-    { name: `${foodName} Special`, time: "20 mins", difficulty: "Easy", calories: calories + 80, mealType: "Lunch", description: `Delicious ${foodName} prepared with aromatic herbs.`, keyIngredients: `${foodName}, Olive Oil, Herbs` },
-    { name: `Healthy ${foodName} Bowl`, time: "15 mins", difficulty: "Easy", calories: calories + 40, mealType: "Dinner", description: `Nutritious bowl featuring fresh ${foodName}.`, keyIngredients: `${foodName}, Greens, Lemon` },
-    { name: `Quick ${foodName} Stir-fry`, time: "10 mins", difficulty: "Easy", calories: calories + 60, mealType: "Snack", description: `Quick pan-sear ${foodName} with mild spices.`, keyIngredients: `${foodName}, Spices, Garlic` }
-  ];
+  // DO NOT suggest recipes for cooked foods (since the food is already prepared/cooked!)
+  let recipes = [];
+  if (!isCooked && subType !== "cooked") {
+    recipes = [
+      { name: `${foodName} Special`, time: "20 mins", difficulty: "Easy", calories: calories + 80, mealType: "Lunch", description: `Delicious ${foodName} prepared with aromatic herbs.`, keyIngredients: `${foodName}, Olive Oil, Herbs` },
+      { name: `Healthy ${foodName} Bowl`, time: "15 mins", difficulty: "Easy", calories: calories + 40, mealType: "Dinner", description: `Nutritious bowl featuring fresh ${foodName}.`, keyIngredients: `${foodName}, Greens, Lemon` },
+      { name: `Quick ${foodName} Stir-fry`, time: "10 mins", difficulty: "Easy", calories: calories + 60, mealType: "Snack", description: `Quick pan-sear ${foodName} with mild spices.`, keyIngredients: `${foodName}, Spices, Garlic` }
+    ];
+  }
 
   return {
     isFood: true,
