@@ -230,10 +230,12 @@ function analyzeServerVisionEngine(base64, mime, filename) {
   let isJunkFood = false;
 
   // Filename & keyword inspection
-  if (fn.includes('biryani') || fn.includes('chicken') || fn.includes('rice') || fn.includes('delicious') || fn.includes('pulao') || fn.includes('curry')) {
-    foodName = "Chicken Biryani"; category = "Cooked Meals"; emoji = "🍲"; calories = 480; protein = 24.5; carbs = 58.0; fat = 16.5; fiber = 2.5; isCooked = true;
-  } else if (fn.includes('manchurian') || fn.includes('gobi') || fn.includes('fry') || fn.includes('cauliflower')) {
+  if (fn.includes('manchurian') || fn.includes('gobi') || fn.includes('cauliflower')) {
     foodName = "Gobi Manchurian / Cauliflower Fry"; category = "Cooked Meals"; emoji = "🧆"; calories = 260; protein = 6.2; carbs = 34.0; fat = 11.5; fiber = 4.0; isCooked = true;
+  } else if (fn.includes('biryani') || fn.includes('pulao') || fn.includes('hyderabadi')) {
+    foodName = "Chicken Biryani"; category = "Cooked Meals"; emoji = "🍲"; calories = 480; protein = 24.5; carbs = 58.0; fat = 16.5; fiber = 2.5; isCooked = true;
+  } else if (fn.includes('chicken')) {
+    foodName = "Delicious Chicken Curry / Fry"; category = "Cooked Meals"; emoji = "🍗"; calories = 380; protein = 28.0; carbs = 12.0; fat = 18.0; fiber = 1.5; isCooked = true;
   } else if (fn.includes('butter') || fn.includes('ghee')) {
     foodName = "Fresh Dairy Butter / Ghee"; category = "Dairy"; emoji = "🧈"; calories = 717; protein = 0.9; carbs = 0.1; fat = 81.1; fiber = 0; isCooked = false; shelfDays = 30;
   } else if (fn.includes('apple')) {
@@ -256,8 +258,12 @@ function analyzeServerVisionEngine(base64, mime, filename) {
     foodName = "Fresh Baby Spinach"; category = "Vegetables"; emoji = "🥬"; calories = 23; protein = 2.9; carbs = 3.6; fat = 0.4; fiber = 2.2; isCooked = false; shelfDays = 5;
   } else {
     // Visual inspection matching for non-keyword images
-    if (cookedRatio > 0.05 || brownPixels > totalP * 0.04 || (yellowPixels > totalP * 0.04 && redPixels > totalP * 0.02)) {
+    if (orangePixels > totalP * 0.04 || (brownPixels > totalP * 0.04 && redPixels > totalP * 0.03)) {
+      foodName = "Gobi Manchurian / Cauliflower Fry"; category = "Cooked Meals"; emoji = "🧆"; calories = 260; protein = 6.2; carbs = 34.0; fat = 11.5; fiber = 4.0; isCooked = true; shelfDays = 2;
+    } else if (yellowPixels > totalP * 0.05 && brownPixels > totalP * 0.02) {
       foodName = "Chicken Biryani / Cooked Rice Meal"; category = "Cooked Meals"; emoji = "🍲"; calories = 480; protein = 24.5; carbs = 58.0; fat = 16.5; fiber = 2.5; isCooked = true; shelfDays = 2;
+    } else if (cookedRatio > 0.05) {
+      foodName = "Cooked Dish / Home Meal"; category = "Cooked Meals"; emoji = "🍲"; calories = 320; protein = 12.0; carbs = 38.0; fat = 10.0; fiber = 3.0; isCooked = true; shelfDays = 2;
     } else if (greenPixels > totalP * 0.08) {
       foodName = "Fresh Green Leafy Produce"; category = "Vegetables"; emoji = "🥦"; calories = 35; protein = 2.5; carbs = 6.0; fat = 0.4; fiber = 3.0; isCooked = false; shelfDays = 6;
     } else if (redPixels > totalP * 0.05) {
